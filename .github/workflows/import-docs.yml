@@ -1,0 +1,28 @@
+name: Import docs and screenshots
+
+on:
+  push:
+    paths:
+      - .github/workflows/import-docs.yml
+
+permissions:
+  contents: write
+
+jobs:
+  import-docs:
+    if: github.event.head_commit.message == 'Add temporary docs import workflow'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download docs archive
+        run: |
+          curl -L --fail --retry 5 --retry-delay 2 -o /tmp/docs-update.zip https://aka.doubaocdn.com/s/AE7KTj6c0v
+          unzip -t /tmp/docs-update.zip
+          unzip -o /tmp/docs-update.zip -d .
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md .gitignore docs
+          git commit -m "Add detailed documentation and screenshots"
+          git push origin HEAD:main
