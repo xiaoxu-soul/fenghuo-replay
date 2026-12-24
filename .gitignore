@@ -1,0 +1,22 @@
+# 构建产物
+app/dist/
+android/assets/app.html
+android/build/
+android/dist/
+android/debug.keystore
+android/*.apk
+android/*.idsig
+
+# Rust / Windows 构建产物
+native/target/
+native/.cargo/
+
+# 本地棋谱、截图和日志
+*.jqh
+*.jgs
+*.jqs
+*.jqr
+*.zip
+*.log
+*.png
+shots/

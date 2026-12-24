@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#f3efe7">
+<title>烽火复盘 · 四国军棋</title>
+<style>
+/*__STYLE__*/
+</style>
+</head>
+<body>
+<div id="viewport">
+  <div id="stage">
+    <header id="topbar">
+      <div class="brand">
+        <img class="brand-logo" src="__ICON_DATA__" alt="">
+        <h1>烽火复盘</h1><span class="brand-tag">四国军棋</span>
+        <div class="sub" id="subTitle">正在载入复盘…</div>
+      </div>
+      <div class="top-actions">
+        <button id="btnSwitchGame" class="ghost-pill switch-pill" title="切换棋谱 / 本地棋谱库（支持搜索、筛选、导入）"><span class="switch-ico">☷</span><span class="switch-text">切换棋谱</span><span id="libBadge" class="lib-badge" style="display:none">0</span></button>
+        <button id="btnRevealAll" class="ghost-pill reveal-pill" title="一键显示/隐藏四家军衔（V）"><span class="reveal-eye">◉</span><span class="reveal-full">显示军衔</span><span class="reveal-short">军衔</span></button>
+        <button id="btnOpen" class="ghost-pill" title="批量选择 .jqh / .jgs 复盘文件（也可以直接把文件拖进窗口）">批量导入</button>
+        <input type="file" id="fileInput" accept=".jqh,.jgs,.JQH,.JGS" multiple style="display:none">
+        <span id="phasePill" class="phase-pill">初始布局</span>
+      </div>
+    </header>
+
+    <!-- 左栏：复盘玩家 -->
+    <section class="panel" id="leftPanel">
+      <div class="lp-title">复盘玩家</div>
+      <button class="panel-collapse" id="leftCollapse" title="收起复盘玩家" aria-label="收起复盘玩家">‹</button>
+      <div class="lp-desc">单击玩家卡片切换明暗牌，双击把棋盘旋转到该玩家视角；旋转只改变复盘显示。右键伤亡棋子可用人工标记与跳转。</div>
+      <div class="rotate-row">
+        <button id="rotateBtn" class="rotate-btn" title="顺时针旋转棋盘 90°">↻ 顺时针</button>
+        <button id="rotateCcwBtn" class="rotate-btn" title="逆时针旋转棋盘 90°">↺ 逆时针</button>
+      </div>
+      <div class="bottom-now" id="bottomNow">当前下方：橙方</div>
+      <div id="playerCards"></div>
+      <div class="panel-rail" id="leftRail"><span>复盘玩家</span><button class="rail-expand" id="leftExpand" title="展开复盘玩家" aria-label="展开复盘玩家">›</button></div>
+    </section>
+
+    <!-- 中：棋盘 -->
+    <section id="board">
+      <div id="boardInner">
+        <svg id="boardSvg" viewBox="0 0 675 624" xmlns="http://www.w3.org/2000/svg"></svg>
+        <svg id="moveLayer" viewBox="0 0 675 624" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div id="piecesLayer" class="pieces-layer"></div>
+        <svg id="varLayer" viewBox="0 0 675 624" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div id="casLayer"></div>
+      </div>
+      <div id="dropMask" class="drop-mask"><div class="drop-box">松开鼠标导入复盘文件<br><span>.jqh（联众）/ .jgs（QQ）</span></div></div>
+    </section>
+
+    <!-- 右栏：当前记录 -->
+    <section class="panel" id="rightPanel">
+      <button class="panel-collapse" id="rightCollapse" title="收起当前记录" aria-label="收起当前记录">›</button>
+      <div class="rp-main">
+        <div class="rp-title">当前记录</div>
+        <div class="rp-progress"><span id="recNow">0</span> / <span id="recTotal">0</span><span id="recState"> · 初始状态</span></div>
+        <div class="rp-status" id="statusLine"></div>
+        <div class="rp-divider"></div>
+        <div class="rp-label-row"><span class="rp-label">原始记录</span><span class="rp-links"><button class="note-link" id="rulesToggle" title="查看棋子大小与行棋规则">走法</button><span class="rp-dot">·</span><button class="note-link" id="tagGameToggle" title="给当前棋谱添加自定义标签">标签</button><span class="rp-dot">·</span><button class="note-link" id="noteToggle" title="给当前这一步写人工备注">备注<span id="noteBadge" class="note-badge" style="display:none">●</span></button></span></div>
+        <div class="raw-box" id="rawBox">—</div>
+        <div class="note-wrap" id="noteWrap" style="display:none"><textarea id="annInput" rows="2" placeholder="给当前这一步写人工备注…"></textarea></div>
+        <div id="autoHintLine" class="auto-hint-line" style="display:none"></div>
+        <div class="km-box">
+          <div class="km-primary">
+            <button id="btnKeyTurns" class="km-main key-turn" title="查看关键回合：含自动失误提示与手工好棋/漏着/关键回合标记"><span>关键回合</span><span class="km-badge" id="keyTurnCount">0</span></button>
+            <button id="btnVar" class="km-main var-turn" title="推演乾坤：从当前步改走另一手，保存分支对比原谱"><span>推演乾坤</span><span class="km-main-ico">⑂</span></button>
+          </div>
+        </div>
+        <div class="rp-divider"></div>
+        <div class="hist-wrap">
+          <div class="hist-head"><span class="hist-title">走子历史</span><span class="hist-count" id="histCount">0 步</span><button id="btnVarLib" class="hist-lib-btn" title="查看已保存的变着分支与原谱对比">变着库</button></div>
+          <div class="hist-list" id="histList" role="listbox" aria-label="走子历史"></div>
+        </div>
+        <div class="rp-manual" id="manualLine"></div>
+      </div>
+
+      <div class="rp-controls">
+        <div class="undo-row">
+          <button class="light-btn" id="btnUndoAnn">撤销标注</button>
+          <button class="light-btn" id="btnRedoAnn">重做标注</button>
+        </div>
+        <div class="anim-row">
+          <label class="chk" title="播放行棋动画"><input type="checkbox" id="chkAnim" checked><span>播放行棋动画</span></label>
+          <div class="anim-right">
+            <button id="btnPlay" class="anim-btn mini-play" type="button" title="播放 / 暂停（空格）">播放</button>
+            <span class="speed-wrap">
+              <select id="selSpeed" class="anim-btn mini-speed" title="行棋动画速度（0.25× ~ 3×）" aria-label="行棋动画速度">
+                <option value="0.25">0.25×</option>
+                <option value="0.5">0.5×</option>
+                <option value="0.75">0.75×</option>
+                <option value="1" selected>1×</option>
+                <option value="2">2×</option>
+                <option value="3">3×</option>
+              </select>
+            </span>
+          </div>
+        </div>
+        <div class="slider-row">
+          <input type="range" id="rangeStep" min="0" max="0" value="0" step="1">
+        </div>
+        <div class="nav-grid">
+          <button class="nav-btn dark" id="btnPrev" title="上一步 (←)">上一步</button>
+          <button class="nav-btn dark" id="btnNext" title="下一步 (→)">下一步</button>
+          <button class="nav-btn light" id="btnFirst" title="首步 (Home)">首步</button>
+          <button class="nav-btn light" id="btnLast" title="末步 (End)">末步</button>
+        </div>
+      </div>
+      <div class="panel-rail" id="rightRail"><span>当前记录</span><button class="rail-expand" id="rightExpand" title="展开当前记录" aria-label="展开当前记录">‹</button></div>
+    </section>
+
+    <div id="varBar" class="var-bar hidden">
+      <span class="var-title">变着推演 · 基准第 <b id="varBaseStep">0</b> 步 · 已走 <b id="varMoveCount">0</b> 手</span>
+      <span class="var-turn" id="varTurn"></span>
+      <div class="var-actions">
+        <button id="varUndo" class="var-btn primary" title="撤回上一手（含 AI 自动走出的一手）">退一步</button>
+        <button id="varEngineMove" class="var-btn primary" title="让当前选中的引擎替当前行棋方走一步合法棋">走一步</button>
+        <button id="varAuto" class="var-btn gold" title="AI 连续自动替其余三方落子；轮到主视角（棋盘下方）自动停下，等你手动走棋后再继续">辅助推演</button>
+      </div>
+      <div class="var-engine">
+        <span class="ve-label">引擎</span>
+        <select id="varEngine" class="ve-select" title="选择推演引擎：三军 / 烽火 / 星火 / 燎原">
+          <option value="council">三军</option>
+          <option value="fenghuo">烽火</option>
+          <option value="xinghuo">星火</option>
+          <option value="liaoyuan">燎原</option>
+          <option value="acg" disabled>ACG · 二人60格（暂不可用）</option>
+          <option value="qianchen" disabled>前尘 · 二人60格（暂不可用）</option>
+        </select>
+      </div>
+      <div class="var-foot">
+        <button id="varSave" class="var-foot-btn" title="把当前变着保存到变着库">保存分支</button>
+        <button id="varCancel" class="var-foot-btn" title="退出变着推演，回到原棋谱">退出推演</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 切换棋谱 = 本地棋谱库（搜索、筛选、收藏、标签、批量导入、列表/图标视图） -->
+  <div id="library" class="library modal-mask hidden" role="dialog" aria-modal="true" aria-labelledby="libTitle">
+    <div class="lib-window playlist-card switch-card">
+      <div class="rules-head lib-head sw-head">
+        <img class="lib-logo" src="__ICON_DATA__" alt="">
+        <div class="lib-head-text sw-head-text">
+          <div class="rules-eyebrow">本地棋谱库 · 只保存在本机</div>
+          <div class="rules-title" id="libTitle">切换棋谱</div>
+          <div class="lib-sub" id="libSub">本地棋谱库</div>
+        </div>
+        <div class="lib-head-actions">
+          <div class="lib-view-toggle" id="libViewToggle" role="group" aria-label="切换棋谱库显示方式">
+            <button data-view="list" class="active" title="列表显示">☰</button>
+            <button data-view="grid" title="图标显示">▦</button>
+          </div>
+          <button id="libFolder" class="lib-btn folder" style="display:none" title="选择手机里的文件夹，自动递归导入其中全部 .jqh / .jgs">导入文件夹</button>
+          <button id="libImport" class="lib-btn primary" title="一次选择多局棋谱文件">＋ 导入</button>
+          <button id="libClose" class="lib-btn ghost" title="关闭并返回棋盘">返回</button>
+        </div>
+      </div>
+      <div class="lib-tools">
+        <div class="lib-search"><span class="search-ico">⌕</span><input id="libSearch" type="search" placeholder="搜索棋手名 / 原文件名 / 标签…" autocomplete="off" autocorrect="off" spellcheck="false"></div>
+        <select id="libSort" class="lib-sort" title="排序方式">
+          <option value="new">最近导入优先</option>
+          <option value="title">按棋手名排序</option>
+          <option value="steps">按步数从多到少</option>
+          <option value="fav">收藏优先</option>
+        </select>
+        <button id="libStats" class="lib-btn stats" title="查看各棋手胜率、常用开局阵型与对手习惯">统计报表</button>
+        <button id="libClear" class="lib-btn danger-ghost" title="清空本地棋谱库">清空</button>
+      </div>
+      <div class="lib-filters" id="libFilters">
+        <input id="libFPlayer" class="lib-f-inp f-player" list="libPlayerList" placeholder="棋手名" autocomplete="off">
+        <datalist id="libPlayerList"></datalist>
+        <select id="libFSteps" class="lib-f-sel" title="按步数筛选">
+          <option value="">步数：全部</option><option value="0-100">≤100 步</option><option value="101-200">101–200 步</option><option value="201-300">201–300 步</option><option value="301-99999">300 步以上</option>
+        </select>
+        <select id="libFEnd" class="lib-f-sel" title="按结局筛选">
+          <option value="">结局：全部</option><option value="normal">常规结束</option><option value="flag">扛旗</option><option value="quit">认输 / 退出</option><option value="forcequit">强退</option><option value="draw">和棋</option><option value="other">其他 / 未终局</option>
+        </select>
+        <select id="libFWin" class="lib-f-sel" title="按胜负筛选">
+          <option value="">胜负：全部</option><option value="win">有胜方</option><option value="draw">和棋</option><option value="none">未见终局</option>
+          <option value="seat0">橙方胜</option><option value="seat1">紫方胜</option><option value="seat2">绿方胜</option><option value="seat3">蓝方胜</option>
+        </select>
+        <input type="date" id="libFDateFrom" class="lib-f-date" title="开始日期">
+        <span class="lib-f-tilde">至</span>
+        <input type="date" id="libFDateTo" class="lib-f-date" title="结束日期">
+        <input id="libFTag" class="lib-f-inp f-tag" list="libTagList" placeholder="标签" autocomplete="off">
+        <datalist id="libTagList"></datalist>
+        <button id="libFFav" class="lib-f-chip" title="只看已收藏">★ 收藏</button>
+        <button id="libFReset" class="lib-f-reset" title="清空全部筛选条件">重置</button>
+      </div>
+      <div class="lib-progress" id="libProgress" style="display:none">
+        <div class="lib-bar"><i id="libBar"></i></div>
+        <div class="lib-prog-row"><span id="libProgText">…</span><span id="libProgPct">0%</span></div>
+      </div>
+      <div class="lib-list" id="libList"><div class="lib-spacer" id="libSpacer"></div></div>
+      <div class="lib-empty" id="libEmpty">
+        <div class="lib-empty-ico">♟</div>
+        <div class="lib-empty-t">还没有本地棋谱</div>
+        <div class="lib-empty-d">点击「＋ 导入」一次选择多局 .jqh / .jgs 棋谱；<br>安卓版还可以点「导入文件夹」整包导入。导入后自动提取两位棋手名作为棋谱标题。</div>
+        <button class="lib-btn primary big" id="libEmptyImport">＋ 批量导入棋谱</button>
+      </div>
+      <div class="lib-foot" id="libFoot">棋盘数据只保存在本机，不上传网络。</div>
+    </div>
+  </div>
+
+  <!-- 走法说明弹层 -->
+  <div id="rulesModal" class="modal-mask hidden" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
+    <div class="rules-card">
+      <div class="rules-head">
+        <div>
+          <div class="rules-eyebrow">四国军棋 · 行棋参考</div>
+          <div class="rules-title" id="rulesTitle">棋子怎么走、谁大谁小</div>
+        </div>
+        <button id="rulesClose" class="rules-close" title="关闭">×</button>
+      </div>
+      <div class="rules-body">
+        <div class="rule-item">
+          <h3><span class="rule-ico">令</span>棋子大小</h3>
+          <p>司令 ＞ 军长 ＞ 师长 ＞ 旅长 ＞ 团长 ＞ 营长 ＞ 连长 ＞ 排长 ＞ 工兵。同级相遇同归于尽；小棋碰大棋会被吃。</p>
+        </div>
+        <div class="rule-item">
+          <h3><span class="rule-ico">弹</span>特殊棋子</h3>
+          <p>炸弹与任何棋子相遇同归于尽；地雷不能移动，只有工兵能排雷；军旗不能移动；行营里的棋子不可被攻击；大本营里的棋子不能移动。</p>
+        </div>
+        <div class="rule-item">
+          <h3><span class="rule-ico">铁</span>公路与铁路</h3>
+          <p>细线是公路，每次走一格；粗线是铁路，普通棋子在铁路上只能直行、不能拐弯，工兵在铁路上可以任意拐弯。</p>
+        </div>
+        <div class="rule-item">
+          <h3><span class="rule-ico">旗</span>胜负与复盘</h3>
+          <p>扛走对方军旗，或对方两家均阵亡 / 认输退出即获胜。棋盘金色箭头＝本步起点与落点；顶栏「显示军衔」或按 V 可一次看清四家棋子。</p>
+        </div>
+      </div>
+      <div class="rules-foot">紧凑版棋子用单字显示：令=司令、军=军长、师=师长、旅=旅长、团=团长、营=营长、连=连长、排=排长、兵=工兵、炸=炸弹、雷=地雷、旗=军旗。点击任意棋子可查看完整名称。</div>
+    </div>
+  </div>
+
+  <!-- 标签编辑 -->
+  <div id="tagModal" class="modal-mask hidden" role="dialog" aria-modal="true">
+    <div class="small-card">
+      <div class="rules-head"><div><div class="rules-eyebrow">棋谱整理</div><div class="rules-title">收藏与自定义标签</div></div><button class="rules-close" data-close="tagModal">×</button></div>
+      <div class="sc-body">
+        <div class="tag-game-name" id="tagGameName"></div>
+        <input id="tagInput" class="modal-inp" placeholder="输入标签，用逗号或空格分隔，例如：快攻 残局 比赛" autocomplete="off">
+        <div class="tag-quick-label">点击已有标签加入：</div>
+        <div class="tag-quick" id="tagQuick"></div>
+        <div class="sc-actions"><button id="tagCancel" class="modal-btn light">取消</button><button id="tagSave" class="modal-btn primary">保存标签</button></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 统计报表 -->
+  <div id="statsModal" class="modal-mask hidden" role="dialog" aria-modal="true">
+    <div class="stats-card">
+      <div class="rules-head"><div><div class="rules-eyebrow">本地棋谱库 · 统计报表</div><div class="rules-title">棋手胜率 · 开局阵型 · 对手习惯</div><div class="stats-scope" id="statsScope"></div></div><div class="head-actions"><button id="statsExport" class="rules-btn">导出 CSV</button><button class="rules-close" data-close="statsModal">×</button></div></div>
+      <div class="stats-summary" id="statsSummary"></div>
+      <div class="stats-body" id="statsBody">
+        <div class="stats-grid">
+          <section class="stats-pane"><div class="pane-head"><span>棋手胜率与习惯</span><input id="statsPSearch" class="pane-search" placeholder="搜索棋手…" autocomplete="off"></div><div id="statsPlayers"></div></section>
+          <section class="stats-pane"><div class="pane-head"><span>常用开局阵型</span><span class="pane-sub" id="statsFormSub"></span></div><div id="statsForms"></div></section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 关键回合（人工标记 + 自动失误/妙手） -->
+  <div id="keyTurnsModal" class="modal-mask hidden" role="dialog" aria-modal="true" aria-labelledby="keyTurnsTitle">
+    <div class="list-card wide">
+      <div class="rules-head">
+        <div><div class="rules-eyebrow">本步标记 · 关键回合</div><div class="rules-title" id="keyTurnsTitle">关键回合与自动提示</div></div>
+        <button class="rules-close" data-close="keyTurnsModal" title="关闭">×</button>
+      </div>
+      <div class="kt-markbar">
+        <span class="kt-cur" id="ktCur">当前第 0 步</span>
+        <div class="kt-mark-btns">
+          <button class="km-btn good" data-km="good" title="把当前步标为人工好棋">好棋</button>
+          <button class="km-btn miss" data-km="miss" title="把当前步标为人工漏着">漏着</button>
+          <button class="km-btn key" data-km="key" title="把当前步标为人工关键回合">关键回合</button>
+        </div>
+      </div>
+      <div class="hint-tabs" id="ktTabs">
+        <button data-ktab="all" class="active">全部</button>
+        <button data-ktab="manual">人工标记</button>
+        <button data-ktab="miss">明显失误</button>
+        <button data-ktab="good">好棋妙手</button>
+      </div>
+      <div class="list-body" id="ktList"></div>
+      <div class="rules-foot">自动提示按棋谱已发生的结果与棋子位置判断，只作复盘参考；人工标记可添加或删除。点击任意一条直接跳到该步。</div>
+    </div>
+  </div>
+
+  <!-- 变着推演列表与对比 -->
+  <div id="varModal" class="modal-mask hidden" role="dialog" aria-modal="true">
+    <div class="list-card wide">
+      <div class="rules-head"><div><div class="rules-eyebrow">自由推演 · 分支保存</div><div class="rules-title">变着推演与原谱对比</div></div><button class="rules-close" data-close="varModal">×</button></div>
+      <div class="var-top"><span id="varBaseInfo"></span><button id="varNewBtn" class="lib-btn primary">＋ 从第 <span id="varNewStep">0</span> 步新建变着</button></div>
+      <div class="list-body" id="varsList"></div>
+      <div class="rules-foot">变着从当前步开始：在棋盘上先点己方棋子，再点落点，系统按行棋规则校验并自动结算战斗；保存的分支只存在本机。</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- 伤亡棋子右键菜单（放在舞台外，避免被整体缩放） -->
+<div id="ctxMenu" class="ctx-menu hidden" role="menu"></div>
+<script>
+/*__SAMPLES__*/
+</script>
+<script id="fenghuoScript">
+/*__FENGHUO__*/
+</script>
+<script id="engineScript">
+/*__ENGINE__*/
+</script>
+<script>
+/*__APP__*/
+</script>
+</body>
+</html>
