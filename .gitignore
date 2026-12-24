@@ -19,4 +19,6 @@ native/.cargo/
 *.zip
 *.log
 *.png
+!docs/screenshots/
+!docs/screenshots/*.png
 shots/
