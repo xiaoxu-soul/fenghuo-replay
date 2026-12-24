@@ -95,7 +95,7 @@ public class MainActivity extends Activity {
         s.setUseWideViewPort(true);
         s.setLoadWithOverviewMode(true);
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);
-        s.setUserAgentString(s.getUserAgentString() + " JunqiReplayApp/4.1.4");
+        s.setUserAgentString(s.getUserAgentString() + " JunqiReplayApp/4.1.5");
 
         webView.addJavascriptInterface(new Bridge(), "AndroidBridge");
 
@@ -221,7 +221,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getVersion() {
-            return "4.1.4";
+            return "4.1.5";
         }
     }
 

@@ -2687,7 +2687,7 @@
     var closes = document.querySelectorAll('[data-close]');
     for (var i = 0; i < closes.length; i++) closes[i].addEventListener('click', function () { closeModal(this.getAttribute('data-close')); });
     var masks = document.querySelectorAll('.modal-mask');
-    for (var j = 0; j < masks.length; j++) masks[j].addEventListener('click', function (e) { if (e.target === this) this.classList.add('hidden'); });
+    for (var j = 0; j < masks.length; j++) masks[j].addEventListener('click', function (e) { if (this.id === 'aboutModal') return; if (e.target === this) this.classList.add('hidden'); });
 
     // 标签
     $('tagCancel').onclick = function () { closeModal('tagModal'); };
@@ -2777,12 +2777,50 @@
 
   function openRules() { $('rulesModal').classList.remove('hidden'); }
   function closeRules() { $('rulesModal').classList.add('hidden'); }
+  var aboutOpenAt = 0;
+  function openAbout() {
+    var modal = $('aboutModal'); if (!modal) return;
+    var verEl = $('aboutVersion');
+    if (verEl && window.AndroidBridge && typeof window.AndroidBridge.getVersion === 'function') {
+      try { var ver = window.AndroidBridge.getVersion(); if (ver) verEl.textContent = 'v' + ver; } catch (_) { }
+    }
+    aboutOpenAt = Date.now();
+    modal.classList.remove('hidden');
+  }
+  function bindAbout() {
+    var modal = $('aboutModal'), logo = $('brandLogo');
+    if (!modal || !logo) return;
+    // 长按打开时，手指抬起产生的合成点击会落在刚出现的遮罩上，需忽略这一下，避免“一松手就关掉”
+    modal.addEventListener('click', function (e) { if (e.target === modal && Date.now() - aboutOpenAt > 400) closeModal('aboutModal'); });
+    var holdTimer = null, lastType = 'mouse', openedByHold = false;
+    function clearHold() { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } }
+    logo.addEventListener('pointerdown', function (e) {
+      lastType = e.pointerType || 'mouse';
+      openedByHold = false;
+      if (lastType === 'touch') {
+        clearHold();
+        holdTimer = setTimeout(function () { holdTimer = null; openedByHold = true; openAbout(); }, 500);
+      }
+    });
+    logo.addEventListener('pointerup', clearHold);
+    logo.addEventListener('pointercancel', clearHold);
+    logo.addEventListener('pointerleave', clearHold);
+    logo.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    logo.addEventListener('click', function (e) {
+      if (lastType === 'touch') { if (openedByHold) { openedByHold = false; e.preventDefault(); } return; }
+      openAbout();
+    });
+    logo.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openAbout(); }
+    });
+  }
 
   function bind() {
     $('btnRevealAll').onclick = toggleRevealAll;
     $('rulesToggle').onclick = openRules;
     $('rulesClose').onclick = closeRules;
     $('rulesModal').addEventListener('click', function (e) { if (e.target === $('rulesModal')) closeRules(); });
+    bindAbout();
     $('btnOpen').onclick = function () { $('fileInput').value = ''; $('fileInput').click(); };
     $('fileInput').onchange = function (e) { handleFiles(e.target.files); };
     $('btnSwitchGame').onclick = function () { openLibrary(); };

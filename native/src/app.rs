@@ -104,7 +104,7 @@ struct PendingJob {
     auto_mode: bool,
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Modal { None, Switch, KeyTurns, Note, Help }
+enum Modal { None, Switch, KeyTurns, Note, Help, About }
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum FilterEnd { All, Finished, Partial }
 
@@ -830,30 +830,73 @@ impl ReplayApp {
                 ui.set_min_height(72.0);
                 let left_w = (ui.available_width() - if compact { 310.0 } else { 390.0 }).max(150.0);
                 ui.allocate_ui_with_layout(Vec2::new(left_w, 72.0), Layout::left_to_right(Align::Center), |ui| {
+                    // 品牌区：图标、标题、金色标签、副标题整体以 72px 顶栏中心线为轴垂直居中
+                    let brand = ui.max_rect();
+                    let p = ui.painter().clone();
+                    let cy = brand.center().y;
                     let logo_sz = if compact { 36.0 } else { 44.0 };
-                    let (logo_rect, _) = ui.allocate_exact_size(Vec2::new(logo_sz, logo_sz), Sense::hover());
-                    ui.painter().rect_filled(logo_rect, CornerRadius::same(10), C_NAVY);
-                    if let Some(tex) = &self.tex_logo {
-                        ui.painter().image(tex.id(), logo_rect, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
+                    let logo_rect = Rect::from_center_size(Pos2::new(brand.left() + logo_sz / 2.0, cy), Vec2::splat(logo_sz));
+                    let logo_resp = ui.interact(logo_rect, egui::Id::new("brand_logo"), Sense::click())
+                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                        .on_hover_text("关于烽火复盘");
+                    let radius = if compact { 8 } else { 10 };
+                    // 悬停时轻描金环，提示可点击查看关于
+                    if logo_resp.hovered() {
+                        p.rect_filled(logo_rect.expand(2.0), CornerRadius::same(radius + 1), C_GOLD);
                     }
-                    ui.add_space(8.0);
-                    ui.vertical(|ui| {
-                        ui.horizontal(|ui| {
-                            ui.label(RichText::new("烽火复盘").size(if compact { 20.0 } else { 24.0 }).strong().color(C_INK));
-                            ui.add_space(2.0);
-                            label_pill(ui, "四国军棋", C_GOLD_LIGHT, C_GOLD_DARK, if compact { 10.0 } else { 11.0 });
-                        });
-                        if !compact {
-                            let sub = match (game, self.var.as_ref().filter(|v| v.active)) {
-                                (Some(g), None) => format!("{} · {} · {} 条记录", g.title, g.format_label, g.move_total),
-                                (Some(g), Some(v)) => format!("{} · 推演乾坤 · 基准第 {} 步 · 已走 {} 手", g.title, v.base_step, v.moves.len()),
-                                _ => "本地四国军棋复盘 · 支持 .jqh / .jgs".to_string(),
-                            };
-                            ui.label(RichText::new(sub).size(11.0).color(C_MUTED));
-                        } else if let Some(g) = game {
-                            ui.label(RichText::new(format!("{} · {} 条记录", g.title, g.move_total)).size(10.0).color(C_MUTED));
+                    let inner = if logo_resp.is_pointer_button_down_on() { logo_rect.shrink(1.5) } else { logo_rect };
+                    p.rect_filled(inner, CornerRadius::same(radius), C_NAVY);
+                    if let Some(tex) = &self.tex_logo {
+                        p.image(tex.id(), inner, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
+                    } else {
+                        p.text(inner.center(), Align2::CENTER_CENTER, "烽火", FontId::new(if compact { 10.0 } else { 12.0 }, egui::FontFamily::Proportional), C_GOLD);
+                    }
+                    if logo_resp.clicked() {
+                        self.modal = Modal::About;
+                    }
+
+                    let text_x = logo_rect.right() + if compact { 8.0 } else { 12.0 };
+                    let title_font = FontId::new(if compact { 20.0 } else { 24.0 }, egui::FontFamily::Proportional);
+                    let title_galley = p.layout_no_wrap("烽火复盘".to_string(), title_font, C_INK);
+                    let sub_txt = if compact {
+                        match (game, self.var.as_ref().filter(|v| v.active)) {
+                            (Some(g), None) => format!("{} · {} 条记录", g.title, g.move_total),
+                            (Some(g), Some(v)) => format!("{} · 推演乾坤 · 基准第 {} 步", g.title, v.base_step),
+                            _ => "本地四国军棋复盘".to_string(),
                         }
-                    });
+                    } else {
+                        match (game, self.var.as_ref().filter(|v| v.active)) {
+                            (Some(g), None) => format!("{} · {} · {} 条记录", g.title, g.format_label, g.move_total),
+                            (Some(g), Some(v)) => format!("{} · 推演乾坤 · 基准第 {} 步 · 已走 {} 手", g.title, v.base_step, v.moves.len()),
+                            _ => "本地四国军棋复盘 · 支持 .jqh / .jgs".to_string(),
+                        }
+                    };
+                    let sub_galley = p.layout_no_wrap(sub_txt, FontId::new(if compact { 9.5 } else { 11.0 }, egui::FontFamily::Proportional), C_MUTED);
+                    // 标题与副标题作为一个整体，几何中心对齐顶栏中心线
+                    let line_gap = if compact { 0.0 } else { 1.0 };
+                    let total_h = title_galley.size().y + line_gap + sub_galley.size().y;
+                    let top_y = cy - total_h / 2.0;
+
+                    let clip_rect = Rect::from_min_max(Pos2::new(text_x, brand.top()), Pos2::new(brand.right(), brand.bottom()));
+                    let tp = p.with_clip_rect(clip_rect);
+                    tp.galley(Pos2::new(text_x, top_y), title_galley.clone(), C_INK);
+
+                    // 金色「四国军棋」标签与标题行垂直居中对齐
+                    let badge_txt = "四国军棋";
+                    let badge_size = if compact { 9.5 } else { 10.5 };
+                    let badge_galley = tp.layout_no_wrap(badge_txt.to_string(), FontId::new(badge_size, egui::FontFamily::Proportional), C_GOLD_DARK);
+                    let pad_x = if compact { 6.0 } else { 8.0 };
+                    let pill_h = if compact { 16.0 } else { 20.0 };
+                    let pill_w = badge_galley.size().x + pad_x * 2.0;
+                    let title_cy = top_y + title_galley.size().y / 2.0;
+                    let pill_rect = Rect::from_center_size(
+                        Pos2::new(text_x + title_galley.size().x + if compact { 6.0 } else { 8.0 } + pill_w / 2.0, title_cy),
+                        Vec2::new(pill_w, pill_h),
+                    );
+                    tp.rect_filled(pill_rect, CornerRadius::same((pill_h / 2.0) as u8), C_GOLD_LIGHT);
+                    tp.galley(Pos2::new(pill_rect.left() + pad_x, title_cy - badge_galley.size().y / 2.0), badge_galley, C_GOLD_DARK);
+
+                    tp.galley(Pos2::new(text_x, top_y + title_galley.size().y + line_gap), sub_galley, C_MUTED);
                 });
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let h = if compact { 28.0 } else { 32.0 };
@@ -1785,6 +1828,7 @@ impl ReplayApp {
             Modal::Switch => self.modal_switch(ctx),
             Modal::KeyTurns => self.modal_key_turns(ctx),
             Modal::Note => { let _ = game; self.modal_note(ctx); }
+            Modal::About => self.modal_about(ctx),
             Modal::None | Modal::Help => {}
         }
     }
@@ -1940,6 +1984,89 @@ impl ReplayApp {
             });
         if let Some(stp) = jump { if let Some(gg) = g_opt.as_ref() { self.goto_step_anim(gg, stp, 300.0); } self.modal = Modal::None; }
         else if !open { self.modal = Modal::None; }
+    }
+
+    fn modal_about(&mut self, ctx: &egui::Context) {
+        let screen = ctx.screen_rect();
+        let w = (screen.width() - 80.0).clamp(400.0, 580.0);
+        let mut open = true;
+        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) { open = false; }
+        egui::Window::new("about_modal").title_bar(false).collapsible(false).resizable(false)
+            .anchor(Align2::CENTER_CENTER, [0.0, 0.0]).fixed_size([w, 0.0])
+            .frame(Frame::window(&ctx.style()).fill(C_PANEL).stroke(Stroke::new(1.0, C_LINE)).corner_radius(16).inner_margin(Margin::same(18)))
+            .show(ctx, |ui| {
+                ui.set_width(w - 36.0);
+                // 标题栏
+                ui.horizontal(|ui| {
+                    ui.vertical(|ui| {
+                        ui.label(RichText::new("关于 · ABOUT").size(10.0).color(C_ORANGE).strong());
+                        ui.label(RichText::new("烽火复盘").size(18.0).strong().color(C_INK));
+                    });
+                    ui.with_layout(Layout::right_to_left(Align::TOP), |ui| {
+                        if ui.add(egui::Button::new(RichText::new("×").size(16.0).color(C_INK)).fill(C_SOFT).stroke(Stroke::new(1.0, C_LINE)).corner_radius(16).min_size(Vec2::new(30.0, 30.0))).on_hover_text("关闭").clicked() { open = false; }
+                    });
+                });
+                ui.add_space(2.0);
+                ui.painter().line_segment([ui.cursor().left_top(), Pos2::new(ui.cursor().left_top().x + ui.available_width(), ui.cursor().left_top().y)], Stroke::new(1.0, C_LINE));
+                ui.add_space(10.0);
+                // 主视觉：图标 + 名称/版本 + 描述 + 作者
+                ui.horizontal(|ui| {
+                    let logo_sz = 54.0;
+                    let (logo_rect, _) = ui.allocate_exact_size(Vec2::new(logo_sz, logo_sz), Sense::hover());
+                    ui.painter().rect_filled(logo_rect, CornerRadius::same(13), C_NAVY);
+                    if let Some(tex) = &self.tex_logo {
+                        ui.painter().image(tex.id(), logo_rect, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
+                    } else {
+                        ui.painter().text(logo_rect.center(), Align2::CENTER_CENTER, "烽火", FontId::new(15.0, egui::FontFamily::Proportional), C_GOLD);
+                    }
+                    ui.add_space(10.0);
+                    ui.vertical(|ui| {
+                        ui.horizontal(|ui| {
+                            ui.label(RichText::new("烽火复盘").size(19.0).strong().color(C_INK));
+                            let ver = format!("v{}", env!("CARGO_PKG_VERSION"));
+                            Frame::default().fill(C_GOLD_LIGHT).corner_radius(10).inner_margin(Margin::symmetric(7, 2)).show(ui, |ui| {
+                                ui.label(RichText::new(ver).size(10.5).color(C_GOLD_DARK).strong());
+                            });
+                        });
+                        ui.label(RichText::new("四国军棋棋谱复盘 · 完全离线的本地工具").size(11.0).color(C_MUTED));
+                        ui.label(RichText::new("作者：modou (xiaoxu-soul)").size(11.5).color(C_GOLD_DARK).strong());
+                    });
+                });
+                ui.add_space(10.0);
+                let val_w = (w - 36.0 - 70.0 - 30.0).max(180.0);
+                let mut item = |ui: &mut Ui, key: &str, val: &str, val_col: Color32, strong: bool| {
+                    Frame::default().fill(Color32::from_rgb(252, 250, 246)).stroke(Stroke::new(1.0, C_LINE)).corner_radius(10)
+                        .inner_margin(Margin::symmetric(10, 7)).show(ui, |ui| {
+                            ui.set_width(w - 36.0 - 22.0);
+                            ui.horizontal_top(|ui| {
+                                ui.allocate_ui_with_layout(Vec2::new(66.0, 16.0), Layout::left_to_right(Align::Center), |ui| {
+                                    ui.label(RichText::new(key).size(11.0).color(C_GOLD_DARK).strong());
+                                });
+                                ui.allocate_ui_with_layout(Vec2::new(val_w, 0.0), Layout::top_down(Align::LEFT), |ui| {
+                                    ui.set_max_width(val_w);
+                                    let rt = if strong { RichText::new(val).size(11.0).color(val_col).strong() } else { RichText::new(val).size(11.0).color(val_col) };
+                                    ui.add(egui::Label::new(rt).wrap());
+                                });
+                            });
+                        });
+                    ui.add_space(5.0);
+                };
+                item(ui, "开源协议", "Apache License 2.0 · 可自由使用、修改和分发，需保留版权与许可声明", C_INK, false);
+                item(ui, "开源地址", "https://github.com/xiaoxu-soul/fenghuo-replay", C_GOLD_DARK, true);
+                item(ui, "隐私说明", "完全离线运行，不联网、不收集、不上传任何棋谱或个人数据；棋谱、备注和标注只保存在本机", C_INK, false);
+                item(ui, "第三方组件", "界面使用 Rust egui / eframe，棋谱解析使用 rquickjs，另含 serde、image、encoding_rs、rfd；完整清单见仓库 THIRD_PARTY_NOTICES.md", C_INK, false);
+                ui.add_space(4.0);
+                ui.painter().line_segment([ui.cursor().left_top(), Pos2::new(ui.cursor().left_top().x + ui.available_width(), ui.cursor().left_top().y)], Stroke::new(1.0, C_LINE));
+                ui.add_space(6.0);
+                ui.vertical_centered(|ui| {
+                    ui.label(RichText::new("Copyright © 2026 modou (xiaoxu-soul) · 以 Apache License 2.0 协议开源").size(9.5).color(C_MUTED));
+                });
+                ui.add_space(2.0);
+                ui.vertical_centered(|ui| {
+                    if ui.add(egui::Button::new(RichText::new("关闭").size(12.0).color(Color32::WHITE)).fill(C_NAVY).corner_radius(9).min_size(Vec2::new(84.0, 30.0))).clicked() { open = false; }
+                });
+            });
+        if !open { self.modal = Modal::None; }
     }
 
     fn modal_note(&mut self, ctx: &egui::Context) {
