@@ -652,21 +652,30 @@
     var stage = $('stage'), inner = $('boardInner'), board = $('board');
     var lp = $('leftPanel'), rp = $('rightPanel');
     var lpC = lp.classList.contains('collapsed'), rpC = rp.classList.contains('collapsed');
+    var probe = $('safeProbe');
+    function safeInset(side) {
+      if (!probe) return 0;
+      var prop = { top: 'paddingTop', right: 'paddingRight', bottom: 'paddingBottom', left: 'paddingLeft' }[side];
+      var n = parseFloat(getComputedStyle(probe)[prop]);
+      return isFinite(n) ? n : 0;
+    }
+    var safeT = safeInset('top'), safeR = safeInset('right'), safeB = safeInset('bottom'), safeL = safeInset('left');
     if (compact) {
       stage.style.transform = 'none';
       var gapL = lpC ? 22 : 3, gapR = rpC ? 22 : 3;
-      var top = 48;
+      var top = 48 + safeT;
       // 右侧宽度沿用第一版档位；左侧直接取同档宽度，不压缩、不另设动态宽度。
       var rwFull = window.innerWidth <= 680 ? 190 : (window.innerWidth <= 780 ? 212 : 226);
       var lw = lpC ? 28 : rwFull, rw = rpC ? 28 : rwFull;
+      var panelH = Math.max(120, window.innerHeight - top - safeB);
       document.documentElement.classList.toggle('compact-narrow', !rpC && rwFull < 214);
-      // 左栏始终贴左边，右栏始终贴右边：收起时是整条向屏幕外侧退，不是在中间缩成细轨
-      lp.style.left = '0px'; lp.style.right = 'auto'; lp.style.width = lw + 'px';
-      rp.style.left = (window.innerWidth - rw) + 'px'; rp.style.right = 'auto'; rp.style.width = rw + 'px';
+      // 左栏始终贴安全区左边，右栏始终贴安全区右边：收起时是整条向屏幕外侧退，不是在中间缩成细轨
+      lp.style.left = safeL + 'px'; lp.style.right = 'auto'; lp.style.top = top + 'px'; lp.style.width = lw + 'px'; lp.style.height = panelH + 'px';
+      rp.style.left = (window.innerWidth - rw - safeR) + 'px'; rp.style.right = 'auto'; rp.style.top = top + 'px'; rp.style.width = rw + 'px'; rp.style.height = panelH + 'px';
       // 收起后的圆形展开按钮会探出细轨约 22px，给棋盘留出避让间距，避免压住棋盘边线
-      var availLeft = lw + gapL;
-      var availW = Math.max(160, window.innerWidth - lw - rw - gapL - gapR);
-      var availH = Math.max(150, window.innerHeight - top - 4);
+      var availLeft = safeL + lw + gapL;
+      var availW = Math.max(160, window.innerWidth - safeL - safeR - lw - rw - gapL - gapR);
+      var availH = Math.max(150, window.innerHeight - top - safeB - 4);
       var s = Math.min(availW / 675, availH / 624);
       if (!isFinite(s) || s <= 0) s = 1;
       board.style.left = (availLeft + Math.max(0, (availW - 675 * s) / 2)).toFixed(2) + 'px';
@@ -678,6 +687,8 @@
       inner.style.zoom = String(s);
     } else {
       document.documentElement.classList.remove('compact-narrow');
+      lp.style.top = ''; lp.style.height = '';
+      rp.style.top = ''; rp.style.height = '';
       var stageW = 1200;
       // 右侧保持第一版 245px；左侧展开时直接加宽到 245px 与右侧对齐。
       var dFullW = 245;
@@ -703,6 +714,12 @@
       var sc = Math.min(window.innerWidth / 1200, window.innerHeight / 730);
       if (!isFinite(sc) || sc <= 0) sc = 1;
       stage.style.transform = 'scale(' + sc + ')';
+    }
+    var speedWrapFit = $('speedWrap');
+    if (speedWrapFit) {
+      speedWrapFit.classList.remove('open');
+      var speedBtnFit = $('btnSpeed');
+      if (speedBtnFit) speedBtnFit.setAttribute('aria-expanded', 'false');
     }
     if (!$('library').classList.contains('hidden')) renderLibrary();
     if (S.game && S.state) {
@@ -2913,11 +2930,46 @@
     $('btnLast').onclick = function () { stopPlay(); setStep(S.game.moves.length, false); };
     $('btnPlay').onclick = togglePlay;
     $('rangeStep').oninput = function (e) { stopPlay(); setStep(parseInt(e.target.value, 10), false); };
-    $('selSpeed').onchange = function (e) {
-      var sp = parseFloat(e.target.value);
-      if (!(sp > 0)) sp = 1;
-      S.speed = Math.max(60, Math.round(650 / sp));
-    };
+    (function bindSpeedPicker() {
+      var wrap = $('speedWrap'), btn = $('btnSpeed'), value = $('speedValue'), menu = $('speedMenu');
+      if (!wrap || !btn || !value || !menu) return;
+      var options = Array.prototype.slice.call(menu.querySelectorAll('.speed-option'));
+      function setOpen(open) {
+        wrap.classList.toggle('open', open);
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        menu.setAttribute('aria-hidden', open ? 'false' : 'true');
+      }
+      function setSpeed(sp, label) {
+        if (!(sp > 0)) sp = 1;
+        S.speedFactor = sp;
+        S.speed = Math.max(60, Math.round(650 / sp));
+        value.textContent = label || (sp + '×');
+        options.forEach(function (opt) {
+          var active = parseFloat(opt.dataset.value) === sp;
+          opt.classList.toggle('active', active);
+          opt.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+      }
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        setOpen(!wrap.classList.contains('open'));
+      });
+      menu.addEventListener('click', function (e) {
+        var opt = e.target.closest ? e.target.closest('.speed-option') : null;
+        if (!opt) return;
+        e.stopPropagation();
+        setSpeed(parseFloat(opt.dataset.value, 10), opt.dataset.label);
+        setOpen(false);
+      });
+      document.addEventListener('pointerdown', function (e) {
+        if (wrap.classList.contains('open') && !wrap.contains(e.target)) setOpen(false);
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && wrap.classList.contains('open')) { e.stopPropagation(); setOpen(false); }
+      });
+      setSpeed(1, '1×');
+    })();
 
     $('noteToggle').onclick = function () {
       S.noteOpen = !S.noteOpen;

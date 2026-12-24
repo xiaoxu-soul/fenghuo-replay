@@ -6,6 +6,7 @@ button, select, input, textarea { font-family: inherit; }
 button { cursor: pointer; }
 
 #viewport { position: fixed; inset: 0; background: #f6f6f6; overflow: hidden; }
+#safeProbe { position: fixed; left: 0; top: 0; width: 0; height: 0; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); pointer-events: none; visibility: hidden; }
 #stage { position: absolute; left: 50%; top: 50%; width: 1200px; height: 730px; margin-left: -600px; margin-top: -365px; transform-origin: center center; background: #f6f6f6; }
 
 /* ---------- 顶栏 ---------- */
@@ -228,7 +229,7 @@ select.ghost-pill { padding: 0 8px; max-width: 230px; }
 
 /* ---------- 安卓 / 窄屏紧凑布局（JS 根据宽度切换 html.compact） ---------- */
 html.compact #stage { left: 0; top: 0; width: 100%; height: 100%; margin: 0; transform: none !important; background: #f2f3f5; }
-html.compact #topbar { width: 100%; height: 46px; display: flex; align-items: center; gap: 6px; padding: 0 8px; background: linear-gradient(100deg, #131a2c 0%, #1c2740 100%); box-shadow: 0 2px 7px rgba(15, 20, 35, .18); z-index: 8; }
+html.compact #topbar { width: 100%; height: calc(46px + env(safe-area-inset-top, 0px)); display: flex; align-items: center; gap: 6px; padding: env(safe-area-inset-top, 0px) calc(8px + env(safe-area-inset-right, 0px)) 0 calc(8px + env(safe-area-inset-left, 0px)); background: linear-gradient(100deg, #131a2c 0%, #1c2740 100%); box-shadow: 0 2px 7px rgba(15, 20, 35, .18); z-index: 8; }
 html.compact .brand { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; height: 46px; }
 html.compact .brand-logo { display: block; flex: 0 0 27px; width: 27px; height: 27px; border-radius: 7px; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
 html.compact .brand h1 { position: static; flex: 0 0 auto; margin: 0; font-size: 14px; line-height: 1; font-weight: 800; color: #f5f7fa; letter-spacing: .1px; white-space: nowrap; }
@@ -241,7 +242,7 @@ html.compact .lib-badge { min-width: 16px; height: 16px; line-height: 16px; font
 html.compact #selSample, html.compact #selGame { display: none !important; }
 html.compact .phase-pill { height: 29px; padding: 0 9px; font-size: 10.5px; border-radius: 8px; }
 
-html.compact #leftPanel { left: 0; top: 46px; width: 226px; height: calc(100% - 46px); border-radius: 0 8px 8px 0; padding: 6px 6px 0; overflow: hidden; z-index: 6; box-shadow: 2px 0 6px rgba(25, 32, 48, .07); }
+html.compact #leftPanel { left: 0; top: calc(46px + env(safe-area-inset-top, 0px)); width: 226px; height: calc(100% - 46px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); border-radius: 0 8px 8px 0; padding: 6px 6px env(safe-area-inset-bottom, 0px); overflow: hidden; z-index: 6; box-shadow: 2px 0 6px rgba(25, 32, 48, .07); }
 html.compact .lp-title { margin: 0 0 3px 2px; font-size: 11px; line-height: 14px; }
 html.compact .lp-desc { display: none; }
 html.compact .rotate-btn { width: 100%; height: 26px; margin: 0 0 3px; border-radius: 6px; font-size: 10.5px; letter-spacing: 0; font-weight: 600; }
@@ -253,10 +254,10 @@ html.compact .pcard .pnick { margin-top: 1px; font-size: 10px; line-height: 13px
 html.compact .pcard .pmeta { margin-top: 1px; font-size: 8.5px; line-height: 11px; }
 html.compact .pcard .win-tag { right: 4px; top: 4px; height: 13px; line-height: 13px; padding: 0 4px; font-size: 8px; border-radius: 6px; }
 
-html.compact #board { top: 46px; left: 0; border-radius: 8px; box-shadow: 0 1px 5px rgba(25, 32, 48, .10); z-index: 1; }
+html.compact #board { top: calc(46px + env(safe-area-inset-top, 0px)); left: 0; border-radius: 8px; box-shadow: 0 1px 5px rgba(25, 32, 48, .10); z-index: 1; }
 html.compact #dropMask { display: none; }
 
-html.compact #rightPanel { left: auto; right: 0; top: 46px; width: 226px; height: calc(100% - 46px); border-radius: 8px 0 0 8px; z-index: 6; box-shadow: -2px 0 6px rgba(25, 32, 48, .07); }
+html.compact #rightPanel { left: auto; right: 0; top: calc(46px + env(safe-area-inset-top, 0px)); width: 226px; height: calc(100% - 46px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); border-radius: 8px 0 0 8px; z-index: 6; box-shadow: -2px 0 6px rgba(25, 32, 48, .07); }
 html.compact .rp-main { left: 9px; right: 9px; top: 0; bottom: 144px; padding-top: 7px; }
 html.compact .rp-title { font-size: 11.5px; line-height: 15px; }
 html.compact .rp-progress { margin-top: 2px; font-size: 10.5px; line-height: 15px; }
@@ -269,7 +270,7 @@ html.compact .note-wrap { margin-top: 2px; }
 html.compact .note-wrap textarea { height: 34px; padding: 3px 5px; font-size: 10px; line-height: 14px; }
 html.compact .rp-help { display: none; }
 html.compact .rp-manual { margin-top: 4px; font-size: 9.5px; line-height: 13px; }
-html.compact .rp-controls { left: 9px; right: 9px; bottom: 5px; }
+html.compact .rp-controls { left: 9px; right: 9px; bottom: calc(5px + env(safe-area-inset-bottom, 0px)); }
 html.compact .undo-row { gap: 5px; }
 html.compact .light-btn { height: 28px; border-radius: 6px; font-size: 10.5px; }
 html.compact .anim-row { height: 21px; margin-top: 3px; }
@@ -902,7 +903,7 @@ button, select, input, textarea { font-family: inherit; letter-spacing: inherit;
 
 /* ---------- 紧凑布局（小窗口 / 安卓）v3.3：抬高字号下限、暖色统一、避免发虚 ---------- */
 html.compact #stage { background: radial-gradient(900px 480px at 72% -6%, #fdf9f1 0%, #f4f0e8 65%, #efebe3 100%); }
-html.compact #topbar { height: 48px; gap: 5px; padding: 0 8px; background: linear-gradient(180deg, #fdfbf7 0%, #f7f2e9 100%); box-shadow: 0 2px 10px rgba(60, 45, 25, .10); }
+html.compact #topbar { height: calc(48px + env(safe-area-inset-top, 0px)); gap: 5px; padding: env(safe-area-inset-top, 0px) calc(8px + env(safe-area-inset-right, 0px)) 0 calc(8px + env(safe-area-inset-left, 0px)); background: linear-gradient(180deg, #fdfbf7 0%, #f7f2e9 100%); box-shadow: 0 2px 10px rgba(60, 45, 25, .10); }
 html.compact #topbar::after { left: 8px; right: 8px; bottom: 0; background: linear-gradient(90deg, transparent, #e3dacb 10%, #e3dacb 90%, transparent); }
 html.compact .brand { height: 48px; gap: 6px; }
 html.compact .brand-logo { position: static; display: block; flex: 0 0 28px; width: 28px; height: 28px; border-radius: 8px; box-shadow: 0 2px 5px rgba(30, 22, 10, .22); }
@@ -919,8 +920,8 @@ html.compact .reveal-pill { padding: 0 8px; gap: 3px; }
 html.compact .reveal-pill.active { background: linear-gradient(135deg, #e3a25a, #c96522); border-color: transparent; color: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .16); }
 html.compact .reveal-pill.active .reveal-eye { color: #fff; }
 
-html.compact #leftPanel { top: 48px; height: calc(100% - 48px); padding: 7px 5px 0; border-radius: 0 9px 9px 0; border-width: 0 1px 0 0; }
-html.compact #rightPanel { top: 48px; height: calc(100% - 48px); padding-top: 7px; border-radius: 9px 0 0 9px; border-width: 0 0 0 1px; }
+html.compact #leftPanel { top: calc(48px + env(safe-area-inset-top, 0px)); height: calc(100% - 48px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); padding: 7px 5px env(safe-area-inset-bottom, 0px); border-radius: 0 9px 9px 0; border-width: 0 1px 0 0; }
+html.compact #rightPanel { top: calc(48px + env(safe-area-inset-top, 0px)); height: calc(100% - 48px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); padding-top: 7px; padding-bottom: env(safe-area-inset-bottom, 0px); border-radius: 9px 0 0 9px; border-width: 0 0 0 1px; }
 html.compact .panel { border-radius: 9px; }
 html.compact .lp-title, html.compact .rp-title { margin: 0 0 3px 2px; font-size: 12px; line-height: 16px; padding-right: 22px; }
 html.compact .rp-title { margin-left: 0; padding-right: 22px; }
@@ -962,7 +963,7 @@ html.compact .km-primary { gap: 4px; }
 html.compact .km-main { height: 30px; padding: 0 3px; gap: 3px; border-radius: 7px; font-size: 11px; }
 html.compact .km-badge { min-width: 16px; height: 16px; padding: 0 4px; font-size: 9px; }
 html.compact .km-main-ico { font-size: 11px; }
-html.compact .rp-controls { left: 9px; right: 9px; bottom: 5px; }
+html.compact .rp-controls { left: 9px; right: 9px; bottom: calc(5px + env(safe-area-inset-bottom, 0px)); }
 html.compact .undo-row { gap: 5px; }
 html.compact .light-btn { height: 31px; border-radius: 6px; font-size: 11px; }
 html.compact .anim-row { height: 22px; margin-top: 3px; }
@@ -1354,6 +1355,24 @@ html.compact.compact-narrow .anim-row .chk span { display: none; }
 html.compact.compact-narrow .anim-btn.mini-play { width: 40px; min-width: 40px; }
 html.compact.compact-narrow .anim-btn.mini-speed { width: 58px; min-width: 58px; padding: 0 16px 0 7px; }
 html.compact.compact-narrow .speed-wrap::after { right: 6px; }
+
+/* 应用内速度选择菜单：替代安卓 WebView 的系统原生单选弹层 */
+.speed-wrap { vertical-align: middle; }
+.speed-wrap.open::after { transform: rotate(180deg); margin-top: 1px; }
+.speed-menu { display: none; position: absolute; right: 0; bottom: calc(100% + 7px); width: 112px; padding: 5px; border: 1px solid #e3d7c4; border-radius: 11px; background: rgba(255, 253, 248, .98); box-shadow: 0 14px 34px rgba(54, 40, 22, .20); z-index: 80; }
+.speed-wrap.open .speed-menu { display: block; }
+.speed-option { width: 100%; height: 32px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: #3b3328; font-family: inherit; font-size: 12.5px; font-weight: 700; text-align: left; }
+.speed-option:hover, .speed-option:focus { background: #f5ecdf; outline: none; }
+.speed-option.active { background: #f8ead6; color: #b45d18; }
+.speed-tick { font-style: normal; font-size: 12px; font-weight: 900; opacity: 0; }
+.speed-option.active .speed-tick { opacity: 1; }
+html.compact .speed-menu { width: 96px; padding: 4px; border-radius: 9px; box-shadow: 0 10px 24px rgba(54, 40, 22, .22); }
+html.compact .speed-option { height: 27px; padding: 0 8px; border-radius: 7px; font-size: 11px; }
+html.compact .speed-tick { font-size: 10.5px; }
+@media (max-height: 430px) {
+  html.compact .speed-menu { bottom: calc(100% + 5px); max-height: 168px; overflow-y: auto; }
+  html.compact .speed-option { height: 25px; }
+}
 
 /* 推演工具条：退一步与走一步同为金色圆角；停止推演为红色 */
 .var-btn.gold.stop { border-color: transparent; background: linear-gradient(135deg, #e0574f, #b8322c); color: #fff; }

@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
@@ -78,7 +79,7 @@ public class MainActivity extends Activity {
         applyImmersive();
 
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor("#131A2C"));
+        webView.setBackgroundColor(Color.parseColor("#F3F1EC"));
         WebSettings s = webView.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -94,7 +95,7 @@ public class MainActivity extends Activity {
         s.setUseWideViewPort(true);
         s.setLoadWithOverviewMode(true);
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);
-        s.setUserAgentString(s.getUserAgentString() + " JunqiReplayApp/4.1.3");
+        s.setUserAgentString(s.getUserAgentString() + " JunqiReplayApp/4.1.4");
 
         webView.addJavascriptInterface(new Bridge(), "AndroidBridge");
 
@@ -165,6 +166,15 @@ public class MainActivity extends Activity {
     }
 
     private void applyImmersive() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(lp);
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+        }
         View decor = getWindow().getDecorView();
         decor.setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_LAYOUT_STABLE
@@ -211,7 +221,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getVersion() {
-            return "4.1.3";
+            return "4.1.4";
         }
     }
 

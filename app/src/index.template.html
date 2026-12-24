@@ -11,6 +11,7 @@
 </head>
 <body>
 <div id="viewport">
+  <div id="safeProbe" aria-hidden="true"></div>
   <div id="stage">
     <header id="topbar">
       <div class="brand">
@@ -88,15 +89,18 @@
           <label class="chk" title="播放行棋动画"><input type="checkbox" id="chkAnim" checked><span>播放行棋动画</span></label>
           <div class="anim-right">
             <button id="btnPlay" class="anim-btn mini-play" type="button" title="播放 / 暂停（空格）">播放</button>
-            <span class="speed-wrap">
-              <select id="selSpeed" class="anim-btn mini-speed" title="行棋动画速度（0.25× ~ 3×）" aria-label="行棋动画速度">
-                <option value="0.25">0.25×</option>
-                <option value="0.5">0.5×</option>
-                <option value="0.75">0.75×</option>
-                <option value="1" selected>1×</option>
-                <option value="2">2×</option>
-                <option value="3">3×</option>
-              </select>
+            <span class="speed-wrap" id="speedWrap">
+              <button id="btnSpeed" class="anim-btn mini-speed" type="button" title="行棋动画速度（0.25× ~ 3×）" aria-label="行棋动画速度" aria-haspopup="listbox" aria-expanded="false">
+                <span id="speedValue">1×</span>
+              </button>
+              <span class="speed-menu" id="speedMenu" role="listbox" aria-label="选择播放速度">
+                <button class="speed-option" type="button" role="option" data-value="0.25" data-label="0.25×">0.25×<i class="speed-tick">✓</i></button>
+                <button class="speed-option" type="button" role="option" data-value="0.5" data-label="0.5×">0.5×<i class="speed-tick">✓</i></button>
+                <button class="speed-option" type="button" role="option" data-value="0.75" data-label="0.75×">0.75×<i class="speed-tick">✓</i></button>
+                <button class="speed-option active" type="button" role="option" data-value="1" data-label="1×" aria-selected="true">1×<i class="speed-tick">✓</i></button>
+                <button class="speed-option" type="button" role="option" data-value="2" data-label="2×">2×<i class="speed-tick">✓</i></button>
+                <button class="speed-option" type="button" role="option" data-value="3" data-label="3×">3×<i class="speed-tick">✓</i></button>
+              </span>
             </span>
           </div>
         </div>
