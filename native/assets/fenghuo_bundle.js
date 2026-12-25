@@ -1942,14 +1942,15 @@
       if (piece.hasMoved && (k === 'dilei' || k === 'junqi')) return;            // 动过的子不可能是雷/旗
       if (cell.type === 'hq' && k === 'dilei') w *= 0.15;                         // 大本营常见为旗/假营
       if (cell.type !== 'hq' && k === 'junqi') return;                            // 军旗只在大本营
-      if (cell.type === 'camp') return;                                           // 行营不可能初始有雷/旗（也无子）
+      if (cell.type === 'camp' && (k === 'dilei' || k === 'junqi')) return;      // 行营不能有雷/旗，但可进普通子
       if ((k === 'dilei' || k === 'junqi') && piece.hasMoved) return;
       // v1.1.8 P0：rankBounds 过滤（已推断军衔区间外的军衔不进入分布）
       if (this._memory && this._memory.rankBounds && this._memory.rankBounds[piece.id]) {
         const rb = this._memory.rankBounds[piece.id];
         const rank = C.PIECE_MAP[k] ? C.PIECE_MAP[k].rank : -99;
         if (rb.mustBeSpecial && rank >= 0) return;                                // 推断为特殊子（炸弹/雷/旗）
-        if (rank >= 0 && (rank < rb.minRank || rank > rb.maxRank)) return;      // 区间外
+        if (rank < 0) { if ((rb.minRank || 0) >= 32) return; }                    // 已知常规子
+        else if (rank < rb.minRank || rank > rb.maxRank) return;                  // 区间外
       }
       dist.push([k, w]); total += w;
     });
@@ -2038,35 +2039,53 @@
     const sw = this.obs.sw || {};
     sides.forEach(s => {
       if (s === this.mySeat) return;
+      // 公开军旗格（司令阵亡亮旗/观战/明棋）的暗子可能已被桥接层去掉 kind，必须看 flagCells
+      const publicFlagCell = (this.obs.flagCells && this.obs.flagCells[s]) ? this.obs.flagCells[s] : null;
+      const publicFlagAlive = !!(publicFlagCell && this.obs.pieces.some(p => p.side === s && p.alive && p.cell === publicFlagCell));
+      const knownKindAliveFlag = this.obs.pieces.some(p => p.side === s && p.alive && p.kind === 'junqi');
+      const knownKindDeadFlag = this.obs.pieces.some(p => p.side === s && !p.alive && p.kind === 'junqi');
+      const flagSettled = knownKindAliveFlag || knownKindDeadFlag || (publicFlagCell && !publicFlagAlive);
+      const needFlag = !flagSettled;   // 暗子采样中是否还需要恰好采出一枚军旗
       let tries = 0;
       while (tries++ < 80) {
         const pool = this.enemyPool(s);
         const bag = [];
         C.PIECE_ORDER.forEach(k => { for (let i = 0; i < (pool.avail[k] || 0); i++) bag.push(k); });
+        const slots = pool.aliveUnknown.slice();
+        const assign = {};
+        let ok = true;
+        if (!needFlag) { const ji = bag.indexOf('junqi'); if (ji >= 0) bag.splice(ji, 1); }
+        // 公开军旗格优先占位：若该格仍为未知子，强制采成军旗并从池中移除
+        if (publicFlagCell && publicFlagAlive && !knownKindAliveFlag) {
+          const pf = slots.find(p => p.cell === publicFlagCell && !p.kind);
+          const ji = bag.indexOf('junqi');
+          if (pf && ji >= 0) { bag.splice(ji, 1); assign[pf.id] = 'junqi'; }
+          else ok = false;
+        }
+        if (!ok) continue;
         // 洗牌
         for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); const t = bag[i]; bag[i] = bag[j]; bag[j] = t; }
         // 分配到未知存活子（死子占用池底剩余）
-        const slots = pool.aliveUnknown.slice();
-        let ok = true;
-        const assign = {};
         for (let i = 0; i < slots.length; i++) {
           const p = slots[i];
+          if (assign[p.id]) continue;
           let pick = null;
           for (let b = 0; b < bag.length; b++) {
             const k = bag[b];
             const cell = this.board.cells[this.board.idx[p.cell]];
-            // 布阵约束（v1.1.8 P2）
+            // 布阵约束（v1.1.8 P2；v5.2.7 行营可进普通子，只排除雷/旗）
             const badKind = p.hasMoved && (k === 'dilei' || k === 'junqi');        // 动过的子不可能是雷/旗
             const badFlag = k === 'junqi' && cell.type !== 'hq';                    // 军旗只在大本营
             const badMineRow = k === 'dilei' && cell.row < (sw.mineMinRow || 5);  // 雷只在最后两行
             const badBombRow = k === 'zhadan' && cell.row === (sw.bombBannedRow || 1); // 炸弹不摆锋线
-            const badCamp = cell.type === 'camp';                                   // 行营不能摆子
+            const badCamp = cell.type === 'camp' && (k === 'dilei' || k === 'junqi'); // 行营不能有雷/旗
             // rankBounds 过滤（v1.1.8 P0）：已推断军衔区间外的不采
             let badBounds = false;
             if (memory && memory.rankBounds && memory.rankBounds[p.id]) {
               const rb = memory.rankBounds[p.id];
               const rank = C.PIECE_MAP[k] ? C.PIECE_MAP[k].rank : -99;
               if (rb.mustBeSpecial && rank >= 0) badBounds = true;               // 推断为特殊子
+              else if (rank < 0) { if ((rb.minRank || 0) >= 32) badBounds = true; } // 已排除特殊子
               else if (rank < rb.minRank || rank > rb.maxRank) badBounds = true;  // 区间外
             }
             if (!badKind && !badFlag && !badMineRow && !badBombRow && !badCamp && !badBounds) {
@@ -2076,15 +2095,12 @@
           if (!pick) { ok = false; break; }
           assign[p.id] = pick;
         }
-        if (ok) {
-          // 军旗必须恰好落在某大本营
-          let hasFlag = false;
-          for (const id in assign) { if (assign[id] === 'junqi') { hasFlag = true; break; } }
-          const knownAliveFlag = this.obs.pieces.some(p => p.side === s && p.alive && p.kind === 'junqi');
-          if (hasFlag === knownAliveFlag) { worlds.push({ side: s, assign: assign }); return; }
-        }
+        if (!ok) continue;
+        let hasFlag = false;
+        for (const id in assign) { if (assign[id] === 'junqi') { hasFlag = true; break; } }
+        if (hasFlag === needFlag) { worlds.push({ side: s, assign: assign }); return; }
       }
-      // v1.1.8：采样失败不再兜底空世界（会生成违反配额的合成棋盘），跳过该世界
+      // v5.2.7：采样失败不再兜底空世界（会生成违反配额的合成棋盘），跳过该世界
     });
     return worlds;
   };
@@ -9105,12 +9121,32 @@ function mulberry32(a) {
 }
 
 /* ---------- 观察视图 -> 可搜索状态 ---------- */
-function makeSynth(obs, board, assign) {
+function fallbackKindFor(id, memory) {
+  const rb = memory && memory[id];
+  if (rb) {
+    let best = null, bestRank = 1e9;
+    C.PIECE_ORDER.forEach(k => {
+      const m = C.PIECE_MAP[k];
+      if (!m || m.rank < 0) return;
+      if (m.rank < (rb.minRank || 0)) return;
+      if (m.rank > (rb.maxRank == null ? 99 : rb.maxRank)) return;
+      if (m.rank < bestRank) { best = k; bestRank = m.rank; }
+    });
+    if (best) return best;
+  }
+  return 'paizhang';
+}
+function makeSynth(obs, board, assign, memory) {
   const occ = new Array(board.N).fill(null);
   const pieces = [], pieceById = {};
+  const publicFlagCells = obs.flagCells || {};
   obs.pieces.forEach(x => {
     if (!x.alive) return;
-    let kind = x.kind || (assign && assign[x.side] && assign[x.side].assign[x.id]) || 'paizhang';
+    let kind = x.kind || (assign && assign[x.side] && assign[x.side].assign[x.id]);
+    if (!kind) {
+      if (publicFlagCells[x.side] === x.cell) kind = 'junqi';
+      else kind = fallbackKindFor(x.id, memory);
+    }
     const p = { id: x.id, side: x.side, kind: kind, cell: x.cell, alive: true, hasMoved: !!x.hasMoved };
     pieces.push(p); pieceById[p.id] = p;
     occ[board.idx[x.cell]] = p;
@@ -9612,12 +9648,27 @@ function determinize(obs, board, rng, memory) {
       if (left > 0) pool[k] = left;
     });
     const unknown = obs.pieces.filter(p => p.side === s && p.alive && !p.kind);
+    const publicFlagCell = (obs.flagCells && obs.flagCells[s]) ? obs.flagCells[s] : null;
+    const publicFlagAlive = !!(publicFlagCell && obs.pieces.some(p => p.side === s && p.alive && p.cell === publicFlagCell));
+    const knownKindAliveFlag = obs.pieces.some(p => p.side === s && p.alive && p.kind === 'junqi');
+    const knownKindDeadFlag = obs.pieces.some(p => p.side === s && !p.alive && p.kind === 'junqi');
+    const flagSettled = knownKindAliveFlag || knownKindDeadFlag || (publicFlagCell && !publicFlagAlive);
+    const needFlag = !flagSettled;
     function sample() {
       const bag = [];
       C.PIECE_ORDER.forEach(k => { for (let i = 0; i < (pool[k] || 0); i++) bag.push(k); });
+      if (!needFlag) { const ji = bag.indexOf('junqi'); if (ji >= 0) bag.splice(ji, 1); }
       for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); const t = bag[i]; bag[i] = bag[j]; bag[j] = t; }
       const assign = {};
+      // 公开军旗格优先占位
+      if (publicFlagCell && publicFlagAlive && !knownKindAliveFlag) {
+        const pf = unknown.find(p => p.cell === publicFlagCell);
+        const ji = bag.indexOf('junqi');
+        if (!pf || ji < 0) return null;
+        bag.splice(ji, 1); assign[pf.id] = 'junqi';
+      }
       for (const p of unknown) {
+        if (assign[p.id]) continue;
         const cell = board.cells[board.idx[p.cell]];
         let pick = null;
         for (let b = 0; b < bag.length; b++) {
@@ -9626,11 +9677,12 @@ function determinize(obs, board, rng, memory) {
           if (k === 'junqi' && cell.type !== C.CELL.HQ) continue;
           if (k === 'dilei' && cell.row < (sw.mineMinRow || 5)) continue;
           if (k === 'zhadan' && cell.row === (sw.bombBannedRow || 1)) continue;
-          if (cell.type === C.CELL.CAMP) continue;
+          if (cell.type === C.CELL.CAMP && (k === 'dilei' || k === 'junqi')) continue;
           if (memory && memory[p.id]) {
             const rb = memory[p.id], rank = C.PIECE_MAP[k] ? C.PIECE_MAP[k].rank : -99;
             if (rb.mustBeSpecial && rank >= 0) continue;
-            if (rank >= 0 && (rank < rb.minRank || rank > rb.maxRank)) continue;
+            if (rank < 0) { if ((rb.minRank || 0) >= 32) continue; }
+            else if (rank < rb.minRank || rank > rb.maxRank) continue;
           }
           pick = k; bag.splice(b, 1); break;
         }
@@ -9643,8 +9695,7 @@ function determinize(obs, board, rng, memory) {
       const a = sample();
       if (!a) continue;
       const hasFlag = Object.values(a).indexOf('junqi') >= 0;
-      const knownFlagAlive = obs.pieces.some(p => p.side === s && p.alive && p.kind === 'junqi');
-      if (hasFlag === knownFlagAlive) { assigns[s] = { side: s, assign: a }; break; }
+      if (hasFlag === needFlag) { assigns[s] = { side: s, assign: a }; break; }
     }
   }
   return assigns;
@@ -9667,7 +9718,7 @@ function chooseDark(obs, board, opts) {
   const rng = opts.rng || Math.random, side = obs.seat;
   const worldsN = opts.worlds || 12, budget = opts.budgetMs || 700;
   const deadline = Date.now() + budget, memory = opts.memory || {};
-  const pub = makeSynth(obs, board, null);
+  const pub = makeSynth(obs, board, null, memory);
   let cand = genMoves(pub, side).filter(m => !m.suicide);
   if (!cand.length) cand = genMoves(pub, side);
   if (!cand.length) return null;
@@ -9696,7 +9747,7 @@ function chooseDark(obs, board, opts) {
 
   let w = 0;
   while (w < worldsN && Date.now() < deadline) {
-    const st = makeSynth(obs, board, determinize(obs, board, rng, memory));
+    const st = makeSynth(obs, board, determinize(obs, board, rng, memory), memory);
     const res = searchRoot(st, side, { budgetMs: Math.max(40, (budget - (Date.now() - (deadline - budget))) / Math.max(1, worldsN - w)), depth: opts.depth || 3, qdepth: 1, nodeCap: 100000 });
     if (res && res.move) { const a = acc.get(key(res.move)); if (a) { a.total += res.score; a.n++; } }
     cand.slice().sort((x, y) => battleValue(st, y) - battleValue(st, x)).slice(0, 3).forEach(m => {

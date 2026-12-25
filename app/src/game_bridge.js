@@ -245,7 +245,7 @@ function __gameExport() {
     end: endInfo, warnings: [], extra_line: over ? '单机四国暗棋' : '单机四国暗棋（未终局导出，含完整布阵，仅供排查）', recorder_seat: 0, first_seat: 0,
     four_mode: (__GAME.mode === 'chaos' ? 'chaos' : 'allies'), variations: [], user_tags: [], user_note: '',
     fhDiagnostics: {
-      appVersion: '5.2.6', exportedAt: new Date().toISOString(), finished: over,
+      appVersion: '5.2.7', exportedAt: new Date().toISOString(), finished: over,
       engineMode: __GAME.mode || 'allies', engines: __GAME.engines || null,
       aiTrace: (__GAME.aiTrace || []).slice(-300),
       intelConflicts: __gameCollectIntelConflicts(g)
@@ -556,6 +556,24 @@ function __gameStartXinghuo(cur, g, seat) {
   agent.think().then(function (v) { cur.xingResult = v; cur.asyncDone = true; }, function (e) { cur.asyncErr = String(e && e.stack || e); cur.asyncDone = true; });
 }
 
+/* 安全校验：守方已被明确推断“比自己大”（rankGt 严格更大）时，禁止普通棋子送死。
+   炸弹允许（1换1可能是有意战术）；只有确实没有其他合法走法时，兜底才放行。 */
+function __gameKnownLosingAttack(g, seat, intel, m) {
+  try {
+    if (!m || m.from == null || m.to == null) return false;
+    if (g.turnSeat !== seat) return false;
+    var atk = g.occ[g.board.idx[m.from]];
+    var def = g.occ[g.board.idx[m.to]];
+    if (!atk || !def || def.side === seat) return false;
+    if (atk.kind === 'zhadan') return false;
+    var gt = intel && intel.rankGt ? intel.rankGt[def.id] : 0;
+    if (!gt) return false;
+    var ar = __gameKindRank(atk.kind);
+    if (ar <= 0) return false;
+    return ar <= gt;
+  } catch (_) { return false; }
+}
+
 function __gameFinishAi(cur) {
   var g = __GAME.g;
   var cands = cur.candidates.slice();
@@ -575,6 +593,16 @@ function __gameFinishAi(cur) {
     var t = c.move.to || (c.move.move && c.move.move.to);
     if (f && t && legal[f + '>' + t]) valid.push({ label: c.label, from: f, to: t });
   });
+  var safeIntel = null;
+  try { safeIntel = __gameBuildIntel(g, cur.seat); } catch (_) {}
+  // v5.2.7：拦截“已知对方比自己大还去送死”的普通攻击步；炸弹不拦
+  if (valid.length) {
+    var safeValid = valid.filter(function (v) {
+      var lm = legal[v.from + '>' + v.to];
+      return !__gameKnownLosingAttack(g, cur.seat, safeIntel, lm || v);
+    });
+    valid = safeValid.length ? safeValid : [];
+  }
   var pick = null, label = cur.engine;
   if (cur.engine === 'council') {
     var groups = [];
@@ -598,7 +626,13 @@ function __gameFinishAi(cur) {
   }
   if (!pick && moves.length) {
     // 极少数保底：优先选不吃亏的合法步，不再机械地走列表第一手
-    var pool = moves.filter(function (m) { return !m.suicide; });
+    var pool = moves.filter(function (m) {
+      return !m.suicide && !__gameKnownLosingAttack(g, cur.seat, safeIntel, m);
+    });
+    if (!pool.length) pool = moves.filter(function (m) {
+      return !__gameKnownLosingAttack(g, cur.seat, safeIntel, m);
+    });
+    if (!pool.length) pool = moves.filter(function (m) { return !m.suicide; });
     if (!pool.length) pool = moves;
     // 优先非炸弹吃子；其次普通走子；再用随机避免每局雷同
     var scored = pool.map(function (m) {
@@ -615,7 +649,7 @@ function __gameFinishAi(cur) {
   }
   if (!pick) throw new Error('当前没有合法走法');
   try {
-    var traceIntel = __gameBuildIntel(g, cur.seat);
+    var traceIntel = safeIntel || __gameBuildIntel(g, cur.seat);
     var engineerOptions = __gameEngineerCaptureOptions(g, cur.seat, traceIntel);
     var pickedLegal = legal[pick.from + '>' + pick.to] || null;
     if (!__GAME.aiTrace) __GAME.aiTrace = [];
