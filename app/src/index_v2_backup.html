@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QQ 四国军棋复盘 · 本地单文件版</title>
+<style>
+/*__STYLE__*/
+</style>
+</head>
+<body>
+<div id="viewport">
+  <div id="stage">
+    <header id="topbar">
+      <div class="brand">
+        <h1><span id="brandPrefix">QQ</span> 四国军棋复盘</h1>
+        <div class="sub" id="subTitle">正在载入复盘…</div>
+      </div>
+      <div class="top-actions">
+        <select id="selGame" class="ghost-pill" style="display:none" title="切换已载入的复盘"></select>
+        <select id="selSample" class="ghost-pill" title="载入内置示例复盘">
+          <option value="">示例复盘…</option>
+          <option value="jgs">示例 · QQ JGS</option>
+          <option value="jqh">示例 · 联众 JQH</option>
+        </select>
+        <button id="btnOpen" class="ghost-pill" title="打开 .jqh / .jgs 复盘文件（也可以直接把文件拖进窗口）">打开复盘文件</button>
+        <input type="file" id="fileInput" accept=".jqh,.jgs,.JQH,.JGS" multiple style="display:none">
+        <span id="phasePill" class="phase-pill">初始布局</span>
+      </div>
+    </header>
+
+    <!-- 左栏：复盘玩家 -->
+    <section class="panel" id="leftPanel">
+      <div class="lp-title">复盘玩家</div>
+      <div class="lp-desc">双击玩家面板切换明暗牌；旋转只改变复盘显示。暗牌记号和各家阵营棋子右侧的伤亡表属于人工分析。</div>
+      <button id="rotateBtn" class="rotate-btn">顺时针旋转棋盘</button>
+      <div class="bottom-now" id="bottomNow">当前下方：橙方</div>
+      <div id="playerCards"></div>
+    </section>
+
+    <!-- 中：棋盘 -->
+    <section id="board">
+      <svg id="boardSvg" viewBox="0 0 675 624" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div id="piecesLayer" class="pieces-layer"></div>
+      <div id="casLayer"></div>
+      <div id="dropMask" class="drop-mask"><div class="drop-box">松开鼠标导入复盘文件<br><span>.jqh（联众）/ .jgs（QQ）</span></div></div>
+    </section>
+
+    <!-- 右栏：当前记录 -->
+    <section class="panel" id="rightPanel">
+      <div class="rp-main">
+        <div class="rp-title">当前记录</div>
+        <div class="rp-progress"><span id="recNow">0</span> / <span id="recTotal">0</span><span id="recState"> · 初始状态</span></div>
+        <div class="rp-status" id="statusLine"></div>
+        <div class="rp-divider"></div>
+        <div class="rp-label-row"><span class="rp-label">原始记录</span><button class="note-link" id="noteToggle" title="给当前这一步写人工备注">备注<span id="noteBadge" class="note-badge" style="display:none">●</span></button></div>
+        <div class="raw-box" id="rawBox">—</div>
+        <div class="note-wrap" id="noteWrap" style="display:none"><textarea id="annInput" rows="2" placeholder="给当前这一步写人工备注…"></textarea></div>
+        <div class="rp-divider"></div>
+        <div class="rp-help" id="helpText">单击“下一步”或按 → 播放起点到终点的行棋动画；上一步、首末步和拖动时间轴会即时跳转。JGS 只提供棋步两端，动画不代表文件未记录的中间铁路路线。战斗结果以文件记录为准。右键暗牌棋子添加记号；单击各阵营伤亡表记录人工伤亡。</div>
+        <div class="rp-manual" id="manualLine"></div>
+      </div>
+
+      <div class="rp-controls">
+        <div class="undo-row">
+          <button class="light-btn" id="btnUndoAnn">撤销标注</button>
+          <button class="light-btn" id="btnRedoAnn">重做标注</button>
+        </div>
+        <div class="anim-row">
+          <label class="chk"><input type="checkbox" id="chkAnim" checked><span>播放行棋动画</span></label>
+          <div class="anim-right">
+            <button id="btnPlay" class="mini-play" title="播放 / 暂停（空格）">▶</button>
+            <select id="selSpeed" class="mini-speed" title="播放速度">
+              <option value="1000">0.5×</option>
+              <option value="520" selected>1×</option>
+              <option value="260">2×</option>
+              <option value="130">4×</option>
+            </select>
+          </div>
+        </div>
+        <div class="slider-row">
+          <input type="range" id="rangeStep" min="0" max="0" value="0" step="1">
+        </div>
+        <div class="nav-grid">
+          <button class="nav-btn light" id="btnFirst" title="首步 (Home)">首步</button>
+          <button class="nav-btn light" id="btnPrev" title="上一步 (←)">上一步</button>
+          <button class="nav-btn dark" id="btnNext" title="下一步 (→)">下一步</button>
+          <button class="nav-btn dark" id="btnLast" title="末步 (End)">末步</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+<script>
+/*__SAMPLES__*/
+</script>
+<script>
+/*__ENGINE__*/
+</script>
+<script>
+/*__APP__*/
+</script>
+</body>
+</html>

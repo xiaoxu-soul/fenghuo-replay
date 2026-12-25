@@ -1,0 +1,6109 @@
+{
+ "id": "4p",
+ "is4p": true,
+ "cellIds": [
+  "s0r1c1",
+  "s0r1c2",
+  "s0r1c3",
+  "s0r1c4",
+  "s0r1c5",
+  "s0r2c1",
+  "s0r2c2",
+  "s0r2c3",
+  "s0r2c4",
+  "s0r2c5",
+  "s0r3c1",
+  "s0r3c2",
+  "s0r3c3",
+  "s0r3c4",
+  "s0r3c5",
+  "s0r4c1",
+  "s0r4c2",
+  "s0r4c3",
+  "s0r4c4",
+  "s0r4c5",
+  "s0r5c1",
+  "s0r5c2",
+  "s0r5c3",
+  "s0r5c4",
+  "s0r5c5",
+  "s0r6c1",
+  "s0r6c2",
+  "s0r6c3",
+  "s0r6c4",
+  "s0r6c5",
+  "s1r1c1",
+  "s1r1c2",
+  "s1r1c3",
+  "s1r1c4",
+  "s1r1c5",
+  "s1r2c1",
+  "s1r2c2",
+  "s1r2c3",
+  "s1r2c4",
+  "s1r2c5",
+  "s1r3c1",
+  "s1r3c2",
+  "s1r3c3",
+  "s1r3c4",
+  "s1r3c5",
+  "s1r4c1",
+  "s1r4c2",
+  "s1r4c3",
+  "s1r4c4",
+  "s1r4c5",
+  "s1r5c1",
+  "s1r5c2",
+  "s1r5c3",
+  "s1r5c4",
+  "s1r5c5",
+  "s1r6c1",
+  "s1r6c2",
+  "s1r6c3",
+  "s1r6c4",
+  "s1r6c5",
+  "s2r1c1",
+  "s2r1c2",
+  "s2r1c3",
+  "s2r1c4",
+  "s2r1c5",
+  "s2r2c1",
+  "s2r2c2",
+  "s2r2c3",
+  "s2r2c4",
+  "s2r2c5",
+  "s2r3c1",
+  "s2r3c2",
+  "s2r3c3",
+  "s2r3c4",
+  "s2r3c5",
+  "s2r4c1",
+  "s2r4c2",
+  "s2r4c3",
+  "s2r4c4",
+  "s2r4c5",
+  "s2r5c1",
+  "s2r5c2",
+  "s2r5c3",
+  "s2r5c4",
+  "s2r5c5",
+  "s2r6c1",
+  "s2r6c2",
+  "s2r6c3",
+  "s2r6c4",
+  "s2r6c5",
+  "s3r1c1",
+  "s3r1c2",
+  "s3r1c3",
+  "s3r1c4",
+  "s3r1c5",
+  "s3r2c1",
+  "s3r2c2",
+  "s3r2c3",
+  "s3r2c4",
+  "s3r2c5",
+  "s3r3c1",
+  "s3r3c2",
+  "s3r3c3",
+  "s3r3c4",
+  "s3r3c5",
+  "s3r4c1",
+  "s3r4c2",
+  "s3r4c3",
+  "s3r4c4",
+  "s3r4c5",
+  "s3r5c1",
+  "s3r5c2",
+  "s3r5c3",
+  "s3r5c4",
+  "s3r5c5",
+  "s3r6c1",
+  "s3r6c2",
+  "s3r6c3",
+  "s3r6c4",
+  "s3r6c5",
+  "x-SW",
+  "x-S",
+  "x-SE",
+  "x-W",
+  "x-C",
+  "x-E",
+  "x-NW",
+  "x-N",
+  "x-NE"
+ ],
+ "idx": {
+  "s0r1c1": 0,
+  "s0r1c2": 1,
+  "s0r1c3": 2,
+  "s0r1c4": 3,
+  "s0r1c5": 4,
+  "s0r2c1": 5,
+  "s0r2c2": 6,
+  "s0r2c3": 7,
+  "s0r2c4": 8,
+  "s0r2c5": 9,
+  "s0r3c1": 10,
+  "s0r3c2": 11,
+  "s0r3c3": 12,
+  "s0r3c4": 13,
+  "s0r3c5": 14,
+  "s0r4c1": 15,
+  "s0r4c2": 16,
+  "s0r4c3": 17,
+  "s0r4c4": 18,
+  "s0r4c5": 19,
+  "s0r5c1": 20,
+  "s0r5c2": 21,
+  "s0r5c3": 22,
+  "s0r5c4": 23,
+  "s0r5c5": 24,
+  "s0r6c1": 25,
+  "s0r6c2": 26,
+  "s0r6c3": 27,
+  "s0r6c4": 28,
+  "s0r6c5": 29,
+  "s1r1c1": 30,
+  "s1r1c2": 31,
+  "s1r1c3": 32,
+  "s1r1c4": 33,
+  "s1r1c5": 34,
+  "s1r2c1": 35,
+  "s1r2c2": 36,
+  "s1r2c3": 37,
+  "s1r2c4": 38,
+  "s1r2c5": 39,
+  "s1r3c1": 40,
+  "s1r3c2": 41,
+  "s1r3c3": 42,
+  "s1r3c4": 43,
+  "s1r3c5": 44,
+  "s1r4c1": 45,
+  "s1r4c2": 46,
+  "s1r4c3": 47,
+  "s1r4c4": 48,
+  "s1r4c5": 49,
+  "s1r5c1": 50,
+  "s1r5c2": 51,
+  "s1r5c3": 52,
+  "s1r5c4": 53,
+  "s1r5c5": 54,
+  "s1r6c1": 55,
+  "s1r6c2": 56,
+  "s1r6c3": 57,
+  "s1r6c4": 58,
+  "s1r6c5": 59,
+  "s2r1c1": 60,
+  "s2r1c2": 61,
+  "s2r1c3": 62,
+  "s2r1c4": 63,
+  "s2r1c5": 64,
+  "s2r2c1": 65,
+  "s2r2c2": 66,
+  "s2r2c3": 67,
+  "s2r2c4": 68,
+  "s2r2c5": 69,
+  "s2r3c1": 70,
+  "s2r3c2": 71,
+  "s2r3c3": 72,
+  "s2r3c4": 73,
+  "s2r3c5": 74,
+  "s2r4c1": 75,
+  "s2r4c2": 76,
+  "s2r4c3": 77,
+  "s2r4c4": 78,
+  "s2r4c5": 79,
+  "s2r5c1": 80,
+  "s2r5c2": 81,
+  "s2r5c3": 82,
+  "s2r5c4": 83,
+  "s2r5c5": 84,
+  "s2r6c1": 85,
+  "s2r6c2": 86,
+  "s2r6c3": 87,
+  "s2r6c4": 88,
+  "s2r6c5": 89,
+  "s3r1c1": 90,
+  "s3r1c2": 91,
+  "s3r1c3": 92,
+  "s3r1c4": 93,
+  "s3r1c5": 94,
+  "s3r2c1": 95,
+  "s3r2c2": 96,
+  "s3r2c3": 97,
+  "s3r2c4": 98,
+  "s3r2c5": 99,
+  "s3r3c1": 100,
+  "s3r3c2": 101,
+  "s3r3c3": 102,
+  "s3r3c4": 103,
+  "s3r3c5": 104,
+  "s3r4c1": 105,
+  "s3r4c2": 106,
+  "s3r4c3": 107,
+  "s3r4c4": 108,
+  "s3r4c5": 109,
+  "s3r5c1": 110,
+  "s3r5c2": 111,
+  "s3r5c3": 112,
+  "s3r5c4": 113,
+  "s3r5c5": 114,
+  "s3r6c1": 115,
+  "s3r6c2": 116,
+  "s3r6c3": 117,
+  "s3r6c4": 118,
+  "s3r6c5": 119,
+  "x-SW": 120,
+  "x-S": 121,
+  "x-SE": 122,
+  "x-W": 123,
+  "x-C": 124,
+  "x-E": 125,
+  "x-NW": 126,
+  "x-N": 127,
+  "x-NE": 128
+ },
+ "cells": [
+  {
+   "id": "s0r1c1",
+   "type": "station",
+   "owner": 0,
+   "seat": 0,
+   "row": 1,
+   "col": 1,
+   "name": null,
+   "x": 7,
+   "y": 12
+  },
+  {
+   "id": "s0r1c2",
+   "type": "station",
+   "owner": 0,
+   "seat": 0,
+   "row": 1,
+   "col": 2,
+   "name": null,
+   "x": 8,
+   "y": 12
+  },
+  {
+   "id": "s0r1c3",
+   "type": "station",
+   "owner": 0,
+   "seat": 0,
+   "row": 1,
+   "col": 3,
+   "name": null,
+   "x": 9,
+   "y": 12
+  },
+  {
+   "id": "s0r1c4",
+   "type": "station",
+   "owner": 0,
+   "seat": 0,
+   "row": 1,
+   "col": 4,
+   "name": null,
+   "x": 10,
+   "y": 12
+  },
+  {
+   "id": "s0r1c5",
+   "type": "station",
+   "owner": 0,
+   "seat": 0,
+   "row": 1,
+   "col": 5,
+   "name": null,
+   "x": 11,
+   "y": 12
+  },
+  {
+   "id": "s0r2c1",
+   "type": "station",
+   "owner": 0,
+   "seat": 0,
+   "row": 2,
+   "col": 1,
+   "name": null,
+   "x": 7,
+   "y": 13
+  },
+  {
+   "id": "s0r2c2",
+   "type": "camp",
+   "owner": 0,
+   "seat": 0,
+   "row": 2,
+   "col": 2,
+   "name": "左前营",
+   "x": 8,
+   "y": 13
+  },
+  {
+   "id": "s0r2c3",
+   "type": "station",
+   "owner": 0,
+   "seat": 0,
+   "row": 2,
+   "col": 3,
+   "name": null,
+   "x": 9,
+   "y": 13
+  },
+  {
+   "id": "s0r2c4",
+   "type": "camp",
+   "owner": 0,
+   "seat": 0,
+   "row": 2,
+   "col": 4,
+   "name": "右前营",
+   "x": 10,
+   "y": 13
+  },
+  {
+   "id": "s0r2c5",
+   "type": "station",
+   "owner": 0,
+   "seat": 0,
+   "row": 2,
+   "col": 5,
+   "name": null,
+   "x": 11,
+   "y": 13
+  },
+  {
+   "id": "s0r3c1",
+   "type": "station",
+   "owner": 0,
+   "seat": 0,
+   "row": 3,
+   "col": 1,
+   "name": null,
+   "x": 7,
+   "y": 14
+  },
+  {
+   "id": "s0r3c2",
+   "type": "station",
+   "owner": 0,
+   "seat": 0,
+   "row": 3,
+   "col": 2,
+   "name": null,
+   "x": 8,
+   "y": 14
+  },
+  {
+   "id": "s0r3c3",
+   "type": "camp",
+   "owner": 0,
+   "seat": 0,
+   "row": 3,
+   "col": 3,
+   "name": "中营",
+   "x": 9,
+   "y": 14
+  },
+  {
+   "id": "s0r3c4",
+   "type": "station",
+   "owner": 0,
+   "seat": 0,
+   "row": 3,
+   "col": 4,
+   "name": null,
+   "x": 10,
+   "y": 14
+  },
+  {
+   "id": "s0r3c5",
+   "type": "station",
+   "owner": 0,
+   "seat": 0,
+   "row": 3,
+   "col": 5,
+   "name": null,
+   "x": 11,
+   "y": 14
+  },
+  {
+   "id": "s0r4c1",
+   "type": "station",
+   "owner": 0,
+   "seat": 0,
+   "row": 4,
+   "col": 1,
+   "name": null,
+   "x": 7,
+   "y": 15
+  },
+  {
+   "id": "s0r4c2",
+   "type": "camp",
+   "owner": 0,
+   "seat": 0,
+   "row": 4,
+   "col": 2,
+   "name": "左后营",
+   "x": 8,
+   "y": 15
+  },
+  {
+   "id": "s0r4c3",
+   "type": "station",
+   "owner": 0,
+   "seat": 0,
+   "row": 4,
+   "col": 3,
+   "name": null,
+   "x": 9,
+   "y": 15
+  },
+  {
+   "id": "s0r4c4",
+   "type": "camp",
+   "owner": 0,
+   "seat": 0,
+   "row": 4,
+   "col": 4,
+   "name": "右后营",
+   "x": 10,
+   "y": 15
+  },
+  {
+   "id": "s0r4c5",
+   "type": "station",
+   "owner": 0,
+   "seat": 0,
+   "row": 4,
+   "col": 5,
+   "name": null,
+   "x": 11,
+   "y": 15
+  },
+  {
+   "id": "s0r5c1",
+   "type": "station",
+   "owner": 0,
+   "seat": 0,
+   "row": 5,
+   "col": 1,
+   "name": null,
+   "x": 7,
+   "y": 16
+  },
+  {
+   "id": "s0r5c2",
+   "type": "station",
+   "owner": 0,
+   "seat": 0,
+   "row": 5,
+   "col": 2,
+   "name": null,
+   "x": 8,
+   "y": 16
+  },
+  {
+   "id": "s0r5c3",
+   "type": "station",
+   "owner": 0,
+   "seat": 0,
+   "row": 5,
+   "col": 3,
+   "name": null,
+   "x": 9,
+   "y": 16
+  },
+  {
+   "id": "s0r5c4",
+   "type": "station",
+   "owner": 0,
+   "seat": 0,
+   "row": 5,
+   "col": 4,
+   "name": null,
+   "x": 10,
+   "y": 16
+  },
+  {
+   "id": "s0r5c5",
+   "type": "station",
+   "owner": 0,
+   "seat": 0,
+   "row": 5,
+   "col": 5,
+   "name": null,
+   "x": 11,
+   "y": 16
+  },
+  {
+   "id": "s0r6c1",
+   "type": "station",
+   "owner": 0,
+   "seat": 0,
+   "row": 6,
+   "col": 1,
+   "name": null,
+   "x": 7,
+   "y": 17
+  },
+  {
+   "id": "s0r6c2",
+   "type": "hq",
+   "owner": 0,
+   "seat": 0,
+   "row": 6,
+   "col": 2,
+   "name": "大本营A",
+   "x": 8,
+   "y": 17
+  },
+  {
+   "id": "s0r6c3",
+   "type": "station",
+   "owner": 0,
+   "seat": 0,
+   "row": 6,
+   "col": 3,
+   "name": null,
+   "x": 9,
+   "y": 17
+  },
+  {
+   "id": "s0r6c4",
+   "type": "hq",
+   "owner": 0,
+   "seat": 0,
+   "row": 6,
+   "col": 4,
+   "name": "大本营B",
+   "x": 10,
+   "y": 17
+  },
+  {
+   "id": "s0r6c5",
+   "type": "station",
+   "owner": 0,
+   "seat": 0,
+   "row": 6,
+   "col": 5,
+   "name": null,
+   "x": 11,
+   "y": 17
+  },
+  {
+   "id": "s1r1c1",
+   "type": "station",
+   "owner": 1,
+   "seat": 1,
+   "row": 1,
+   "col": 1,
+   "name": null,
+   "x": 6,
+   "y": 7
+  },
+  {
+   "id": "s1r1c2",
+   "type": "station",
+   "owner": 1,
+   "seat": 1,
+   "row": 1,
+   "col": 2,
+   "name": null,
+   "x": 6,
+   "y": 8
+  },
+  {
+   "id": "s1r1c3",
+   "type": "station",
+   "owner": 1,
+   "seat": 1,
+   "row": 1,
+   "col": 3,
+   "name": null,
+   "x": 6,
+   "y": 9
+  },
+  {
+   "id": "s1r1c4",
+   "type": "station",
+   "owner": 1,
+   "seat": 1,
+   "row": 1,
+   "col": 4,
+   "name": null,
+   "x": 6,
+   "y": 10
+  },
+  {
+   "id": "s1r1c5",
+   "type": "station",
+   "owner": 1,
+   "seat": 1,
+   "row": 1,
+   "col": 5,
+   "name": null,
+   "x": 6,
+   "y": 11
+  },
+  {
+   "id": "s1r2c1",
+   "type": "station",
+   "owner": 1,
+   "seat": 1,
+   "row": 2,
+   "col": 1,
+   "name": null,
+   "x": 5,
+   "y": 7
+  },
+  {
+   "id": "s1r2c2",
+   "type": "camp",
+   "owner": 1,
+   "seat": 1,
+   "row": 2,
+   "col": 2,
+   "name": "左前营",
+   "x": 5,
+   "y": 8
+  },
+  {
+   "id": "s1r2c3",
+   "type": "station",
+   "owner": 1,
+   "seat": 1,
+   "row": 2,
+   "col": 3,
+   "name": null,
+   "x": 5,
+   "y": 9
+  },
+  {
+   "id": "s1r2c4",
+   "type": "camp",
+   "owner": 1,
+   "seat": 1,
+   "row": 2,
+   "col": 4,
+   "name": "右前营",
+   "x": 5,
+   "y": 10
+  },
+  {
+   "id": "s1r2c5",
+   "type": "station",
+   "owner": 1,
+   "seat": 1,
+   "row": 2,
+   "col": 5,
+   "name": null,
+   "x": 5,
+   "y": 11
+  },
+  {
+   "id": "s1r3c1",
+   "type": "station",
+   "owner": 1,
+   "seat": 1,
+   "row": 3,
+   "col": 1,
+   "name": null,
+   "x": 4,
+   "y": 7
+  },
+  {
+   "id": "s1r3c2",
+   "type": "station",
+   "owner": 1,
+   "seat": 1,
+   "row": 3,
+   "col": 2,
+   "name": null,
+   "x": 4,
+   "y": 8
+  },
+  {
+   "id": "s1r3c3",
+   "type": "camp",
+   "owner": 1,
+   "seat": 1,
+   "row": 3,
+   "col": 3,
+   "name": "中营",
+   "x": 4,
+   "y": 9
+  },
+  {
+   "id": "s1r3c4",
+   "type": "station",
+   "owner": 1,
+   "seat": 1,
+   "row": 3,
+   "col": 4,
+   "name": null,
+   "x": 4,
+   "y": 10
+  },
+  {
+   "id": "s1r3c5",
+   "type": "station",
+   "owner": 1,
+   "seat": 1,
+   "row": 3,
+   "col": 5,
+   "name": null,
+   "x": 4,
+   "y": 11
+  },
+  {
+   "id": "s1r4c1",
+   "type": "station",
+   "owner": 1,
+   "seat": 1,
+   "row": 4,
+   "col": 1,
+   "name": null,
+   "x": 3,
+   "y": 7
+  },
+  {
+   "id": "s1r4c2",
+   "type": "camp",
+   "owner": 1,
+   "seat": 1,
+   "row": 4,
+   "col": 2,
+   "name": "左后营",
+   "x": 3,
+   "y": 8
+  },
+  {
+   "id": "s1r4c3",
+   "type": "station",
+   "owner": 1,
+   "seat": 1,
+   "row": 4,
+   "col": 3,
+   "name": null,
+   "x": 3,
+   "y": 9
+  },
+  {
+   "id": "s1r4c4",
+   "type": "camp",
+   "owner": 1,
+   "seat": 1,
+   "row": 4,
+   "col": 4,
+   "name": "右后营",
+   "x": 3,
+   "y": 10
+  },
+  {
+   "id": "s1r4c5",
+   "type": "station",
+   "owner": 1,
+   "seat": 1,
+   "row": 4,
+   "col": 5,
+   "name": null,
+   "x": 3,
+   "y": 11
+  },
+  {
+   "id": "s1r5c1",
+   "type": "station",
+   "owner": 1,
+   "seat": 1,
+   "row": 5,
+   "col": 1,
+   "name": null,
+   "x": 2,
+   "y": 7
+  },
+  {
+   "id": "s1r5c2",
+   "type": "station",
+   "owner": 1,
+   "seat": 1,
+   "row": 5,
+   "col": 2,
+   "name": null,
+   "x": 2,
+   "y": 8
+  },
+  {
+   "id": "s1r5c3",
+   "type": "station",
+   "owner": 1,
+   "seat": 1,
+   "row": 5,
+   "col": 3,
+   "name": null,
+   "x": 2,
+   "y": 9
+  },
+  {
+   "id": "s1r5c4",
+   "type": "station",
+   "owner": 1,
+   "seat": 1,
+   "row": 5,
+   "col": 4,
+   "name": null,
+   "x": 2,
+   "y": 10
+  },
+  {
+   "id": "s1r5c5",
+   "type": "station",
+   "owner": 1,
+   "seat": 1,
+   "row": 5,
+   "col": 5,
+   "name": null,
+   "x": 2,
+   "y": 11
+  },
+  {
+   "id": "s1r6c1",
+   "type": "station",
+   "owner": 1,
+   "seat": 1,
+   "row": 6,
+   "col": 1,
+   "name": null,
+   "x": 1,
+   "y": 7
+  },
+  {
+   "id": "s1r6c2",
+   "type": "hq",
+   "owner": 1,
+   "seat": 1,
+   "row": 6,
+   "col": 2,
+   "name": "大本营A",
+   "x": 1,
+   "y": 8
+  },
+  {
+   "id": "s1r6c3",
+   "type": "station",
+   "owner": 1,
+   "seat": 1,
+   "row": 6,
+   "col": 3,
+   "name": null,
+   "x": 1,
+   "y": 9
+  },
+  {
+   "id": "s1r6c4",
+   "type": "hq",
+   "owner": 1,
+   "seat": 1,
+   "row": 6,
+   "col": 4,
+   "name": "大本营B",
+   "x": 1,
+   "y": 10
+  },
+  {
+   "id": "s1r6c5",
+   "type": "station",
+   "owner": 1,
+   "seat": 1,
+   "row": 6,
+   "col": 5,
+   "name": null,
+   "x": 1,
+   "y": 11
+  },
+  {
+   "id": "s2r1c1",
+   "type": "station",
+   "owner": 2,
+   "seat": 2,
+   "row": 1,
+   "col": 1,
+   "name": null,
+   "x": 11,
+   "y": 6
+  },
+  {
+   "id": "s2r1c2",
+   "type": "station",
+   "owner": 2,
+   "seat": 2,
+   "row": 1,
+   "col": 2,
+   "name": null,
+   "x": 10,
+   "y": 6
+  },
+  {
+   "id": "s2r1c3",
+   "type": "station",
+   "owner": 2,
+   "seat": 2,
+   "row": 1,
+   "col": 3,
+   "name": null,
+   "x": 9,
+   "y": 6
+  },
+  {
+   "id": "s2r1c4",
+   "type": "station",
+   "owner": 2,
+   "seat": 2,
+   "row": 1,
+   "col": 4,
+   "name": null,
+   "x": 8,
+   "y": 6
+  },
+  {
+   "id": "s2r1c5",
+   "type": "station",
+   "owner": 2,
+   "seat": 2,
+   "row": 1,
+   "col": 5,
+   "name": null,
+   "x": 7,
+   "y": 6
+  },
+  {
+   "id": "s2r2c1",
+   "type": "station",
+   "owner": 2,
+   "seat": 2,
+   "row": 2,
+   "col": 1,
+   "name": null,
+   "x": 11,
+   "y": 5
+  },
+  {
+   "id": "s2r2c2",
+   "type": "camp",
+   "owner": 2,
+   "seat": 2,
+   "row": 2,
+   "col": 2,
+   "name": "左前营",
+   "x": 10,
+   "y": 5
+  },
+  {
+   "id": "s2r2c3",
+   "type": "station",
+   "owner": 2,
+   "seat": 2,
+   "row": 2,
+   "col": 3,
+   "name": null,
+   "x": 9,
+   "y": 5
+  },
+  {
+   "id": "s2r2c4",
+   "type": "camp",
+   "owner": 2,
+   "seat": 2,
+   "row": 2,
+   "col": 4,
+   "name": "右前营",
+   "x": 8,
+   "y": 5
+  },
+  {
+   "id": "s2r2c5",
+   "type": "station",
+   "owner": 2,
+   "seat": 2,
+   "row": 2,
+   "col": 5,
+   "name": null,
+   "x": 7,
+   "y": 5
+  },
+  {
+   "id": "s2r3c1",
+   "type": "station",
+   "owner": 2,
+   "seat": 2,
+   "row": 3,
+   "col": 1,
+   "name": null,
+   "x": 11,
+   "y": 4
+  },
+  {
+   "id": "s2r3c2",
+   "type": "station",
+   "owner": 2,
+   "seat": 2,
+   "row": 3,
+   "col": 2,
+   "name": null,
+   "x": 10,
+   "y": 4
+  },
+  {
+   "id": "s2r3c3",
+   "type": "camp",
+   "owner": 2,
+   "seat": 2,
+   "row": 3,
+   "col": 3,
+   "name": "中营",
+   "x": 9,
+   "y": 4
+  },
+  {
+   "id": "s2r3c4",
+   "type": "station",
+   "owner": 2,
+   "seat": 2,
+   "row": 3,
+   "col": 4,
+   "name": null,
+   "x": 8,
+   "y": 4
+  },
+  {
+   "id": "s2r3c5",
+   "type": "station",
+   "owner": 2,
+   "seat": 2,
+   "row": 3,
+   "col": 5,
+   "name": null,
+   "x": 7,
+   "y": 4
+  },
+  {
+   "id": "s2r4c1",
+   "type": "station",
+   "owner": 2,
+   "seat": 2,
+   "row": 4,
+   "col": 1,
+   "name": null,
+   "x": 11,
+   "y": 3
+  },
+  {
+   "id": "s2r4c2",
+   "type": "camp",
+   "owner": 2,
+   "seat": 2,
+   "row": 4,
+   "col": 2,
+   "name": "左后营",
+   "x": 10,
+   "y": 3
+  },
+  {
+   "id": "s2r4c3",
+   "type": "station",
+   "owner": 2,
+   "seat": 2,
+   "row": 4,
+   "col": 3,
+   "name": null,
+   "x": 9,
+   "y": 3
+  },
+  {
+   "id": "s2r4c4",
+   "type": "camp",
+   "owner": 2,
+   "seat": 2,
+   "row": 4,
+   "col": 4,
+   "name": "右后营",
+   "x": 8,
+   "y": 3
+  },
+  {
+   "id": "s2r4c5",
+   "type": "station",
+   "owner": 2,
+   "seat": 2,
+   "row": 4,
+   "col": 5,
+   "name": null,
+   "x": 7,
+   "y": 3
+  },
+  {
+   "id": "s2r5c1",
+   "type": "station",
+   "owner": 2,
+   "seat": 2,
+   "row": 5,
+   "col": 1,
+   "name": null,
+   "x": 11,
+   "y": 2
+  },
+  {
+   "id": "s2r5c2",
+   "type": "station",
+   "owner": 2,
+   "seat": 2,
+   "row": 5,
+   "col": 2,
+   "name": null,
+   "x": 10,
+   "y": 2
+  },
+  {
+   "id": "s2r5c3",
+   "type": "station",
+   "owner": 2,
+   "seat": 2,
+   "row": 5,
+   "col": 3,
+   "name": null,
+   "x": 9,
+   "y": 2
+  },
+  {
+   "id": "s2r5c4",
+   "type": "station",
+   "owner": 2,
+   "seat": 2,
+   "row": 5,
+   "col": 4,
+   "name": null,
+   "x": 8,
+   "y": 2
+  },
+  {
+   "id": "s2r5c5",
+   "type": "station",
+   "owner": 2,
+   "seat": 2,
+   "row": 5,
+   "col": 5,
+   "name": null,
+   "x": 7,
+   "y": 2
+  },
+  {
+   "id": "s2r6c1",
+   "type": "station",
+   "owner": 2,
+   "seat": 2,
+   "row": 6,
+   "col": 1,
+   "name": null,
+   "x": 11,
+   "y": 1
+  },
+  {
+   "id": "s2r6c2",
+   "type": "hq",
+   "owner": 2,
+   "seat": 2,
+   "row": 6,
+   "col": 2,
+   "name": "大本营A",
+   "x": 10,
+   "y": 1
+  },
+  {
+   "id": "s2r6c3",
+   "type": "station",
+   "owner": 2,
+   "seat": 2,
+   "row": 6,
+   "col": 3,
+   "name": null,
+   "x": 9,
+   "y": 1
+  },
+  {
+   "id": "s2r6c4",
+   "type": "hq",
+   "owner": 2,
+   "seat": 2,
+   "row": 6,
+   "col": 4,
+   "name": "大本营B",
+   "x": 8,
+   "y": 1
+  },
+  {
+   "id": "s2r6c5",
+   "type": "station",
+   "owner": 2,
+   "seat": 2,
+   "row": 6,
+   "col": 5,
+   "name": null,
+   "x": 7,
+   "y": 1
+  },
+  {
+   "id": "s3r1c1",
+   "type": "station",
+   "owner": 3,
+   "seat": 3,
+   "row": 1,
+   "col": 1,
+   "name": null,
+   "x": 12,
+   "y": 11
+  },
+  {
+   "id": "s3r1c2",
+   "type": "station",
+   "owner": 3,
+   "seat": 3,
+   "row": 1,
+   "col": 2,
+   "name": null,
+   "x": 12,
+   "y": 10
+  },
+  {
+   "id": "s3r1c3",
+   "type": "station",
+   "owner": 3,
+   "seat": 3,
+   "row": 1,
+   "col": 3,
+   "name": null,
+   "x": 12,
+   "y": 9
+  },
+  {
+   "id": "s3r1c4",
+   "type": "station",
+   "owner": 3,
+   "seat": 3,
+   "row": 1,
+   "col": 4,
+   "name": null,
+   "x": 12,
+   "y": 8
+  },
+  {
+   "id": "s3r1c5",
+   "type": "station",
+   "owner": 3,
+   "seat": 3,
+   "row": 1,
+   "col": 5,
+   "name": null,
+   "x": 12,
+   "y": 7
+  },
+  {
+   "id": "s3r2c1",
+   "type": "station",
+   "owner": 3,
+   "seat": 3,
+   "row": 2,
+   "col": 1,
+   "name": null,
+   "x": 13,
+   "y": 11
+  },
+  {
+   "id": "s3r2c2",
+   "type": "camp",
+   "owner": 3,
+   "seat": 3,
+   "row": 2,
+   "col": 2,
+   "name": "左前营",
+   "x": 13,
+   "y": 10
+  },
+  {
+   "id": "s3r2c3",
+   "type": "station",
+   "owner": 3,
+   "seat": 3,
+   "row": 2,
+   "col": 3,
+   "name": null,
+   "x": 13,
+   "y": 9
+  },
+  {
+   "id": "s3r2c4",
+   "type": "camp",
+   "owner": 3,
+   "seat": 3,
+   "row": 2,
+   "col": 4,
+   "name": "右前营",
+   "x": 13,
+   "y": 8
+  },
+  {
+   "id": "s3r2c5",
+   "type": "station",
+   "owner": 3,
+   "seat": 3,
+   "row": 2,
+   "col": 5,
+   "name": null,
+   "x": 13,
+   "y": 7
+  },
+  {
+   "id": "s3r3c1",
+   "type": "station",
+   "owner": 3,
+   "seat": 3,
+   "row": 3,
+   "col": 1,
+   "name": null,
+   "x": 14,
+   "y": 11
+  },
+  {
+   "id": "s3r3c2",
+   "type": "station",
+   "owner": 3,
+   "seat": 3,
+   "row": 3,
+   "col": 2,
+   "name": null,
+   "x": 14,
+   "y": 10
+  },
+  {
+   "id": "s3r3c3",
+   "type": "camp",
+   "owner": 3,
+   "seat": 3,
+   "row": 3,
+   "col": 3,
+   "name": "中营",
+   "x": 14,
+   "y": 9
+  },
+  {
+   "id": "s3r3c4",
+   "type": "station",
+   "owner": 3,
+   "seat": 3,
+   "row": 3,
+   "col": 4,
+   "name": null,
+   "x": 14,
+   "y": 8
+  },
+  {
+   "id": "s3r3c5",
+   "type": "station",
+   "owner": 3,
+   "seat": 3,
+   "row": 3,
+   "col": 5,
+   "name": null,
+   "x": 14,
+   "y": 7
+  },
+  {
+   "id": "s3r4c1",
+   "type": "station",
+   "owner": 3,
+   "seat": 3,
+   "row": 4,
+   "col": 1,
+   "name": null,
+   "x": 15,
+   "y": 11
+  },
+  {
+   "id": "s3r4c2",
+   "type": "camp",
+   "owner": 3,
+   "seat": 3,
+   "row": 4,
+   "col": 2,
+   "name": "左后营",
+   "x": 15,
+   "y": 10
+  },
+  {
+   "id": "s3r4c3",
+   "type": "station",
+   "owner": 3,
+   "seat": 3,
+   "row": 4,
+   "col": 3,
+   "name": null,
+   "x": 15,
+   "y": 9
+  },
+  {
+   "id": "s3r4c4",
+   "type": "camp",
+   "owner": 3,
+   "seat": 3,
+   "row": 4,
+   "col": 4,
+   "name": "右后营",
+   "x": 15,
+   "y": 8
+  },
+  {
+   "id": "s3r4c5",
+   "type": "station",
+   "owner": 3,
+   "seat": 3,
+   "row": 4,
+   "col": 5,
+   "name": null,
+   "x": 15,
+   "y": 7
+  },
+  {
+   "id": "s3r5c1",
+   "type": "station",
+   "owner": 3,
+   "seat": 3,
+   "row": 5,
+   "col": 1,
+   "name": null,
+   "x": 16,
+   "y": 11
+  },
+  {
+   "id": "s3r5c2",
+   "type": "station",
+   "owner": 3,
+   "seat": 3,
+   "row": 5,
+   "col": 2,
+   "name": null,
+   "x": 16,
+   "y": 10
+  },
+  {
+   "id": "s3r5c3",
+   "type": "station",
+   "owner": 3,
+   "seat": 3,
+   "row": 5,
+   "col": 3,
+   "name": null,
+   "x": 16,
+   "y": 9
+  },
+  {
+   "id": "s3r5c4",
+   "type": "station",
+   "owner": 3,
+   "seat": 3,
+   "row": 5,
+   "col": 4,
+   "name": null,
+   "x": 16,
+   "y": 8
+  },
+  {
+   "id": "s3r5c5",
+   "type": "station",
+   "owner": 3,
+   "seat": 3,
+   "row": 5,
+   "col": 5,
+   "name": null,
+   "x": 16,
+   "y": 7
+  },
+  {
+   "id": "s3r6c1",
+   "type": "station",
+   "owner": 3,
+   "seat": 3,
+   "row": 6,
+   "col": 1,
+   "name": null,
+   "x": 17,
+   "y": 11
+  },
+  {
+   "id": "s3r6c2",
+   "type": "hq",
+   "owner": 3,
+   "seat": 3,
+   "row": 6,
+   "col": 2,
+   "name": "大本营A",
+   "x": 17,
+   "y": 10
+  },
+  {
+   "id": "s3r6c3",
+   "type": "station",
+   "owner": 3,
+   "seat": 3,
+   "row": 6,
+   "col": 3,
+   "name": null,
+   "x": 17,
+   "y": 9
+  },
+  {
+   "id": "s3r6c4",
+   "type": "hq",
+   "owner": 3,
+   "seat": 3,
+   "row": 6,
+   "col": 4,
+   "name": "大本营B",
+   "x": 17,
+   "y": 8
+  },
+  {
+   "id": "s3r6c5",
+   "type": "station",
+   "owner": 3,
+   "seat": 3,
+   "row": 6,
+   "col": 5,
+   "name": null,
+   "x": 17,
+   "y": 7
+  },
+  {
+   "id": "x-SW",
+   "type": "xing",
+   "owner": -1,
+   "seat": -1,
+   "row": -1,
+   "col": -1,
+   "name": "西南星",
+   "x": 7,
+   "y": 11
+  },
+  {
+   "id": "x-S",
+   "type": "bian",
+   "owner": -1,
+   "seat": -1,
+   "row": -1,
+   "col": -1,
+   "name": "南边宫",
+   "x": 9,
+   "y": 11
+  },
+  {
+   "id": "x-SE",
+   "type": "xing",
+   "owner": -1,
+   "seat": -1,
+   "row": -1,
+   "col": -1,
+   "name": "东南星",
+   "x": 11,
+   "y": 11
+  },
+  {
+   "id": "x-W",
+   "type": "bian",
+   "owner": -1,
+   "seat": -1,
+   "row": -1,
+   "col": -1,
+   "name": "西边宫",
+   "x": 7,
+   "y": 9
+  },
+  {
+   "id": "x-C",
+   "type": "zhong",
+   "owner": -1,
+   "seat": -1,
+   "row": -1,
+   "col": -1,
+   "name": "中宫",
+   "x": 9,
+   "y": 9
+  },
+  {
+   "id": "x-E",
+   "type": "bian",
+   "owner": -1,
+   "seat": -1,
+   "row": -1,
+   "col": -1,
+   "name": "东边宫",
+   "x": 11,
+   "y": 9
+  },
+  {
+   "id": "x-NW",
+   "type": "xing",
+   "owner": -1,
+   "seat": -1,
+   "row": -1,
+   "col": -1,
+   "name": "西北星",
+   "x": 7,
+   "y": 7
+  },
+  {
+   "id": "x-N",
+   "type": "bian",
+   "owner": -1,
+   "seat": -1,
+   "row": -1,
+   "col": -1,
+   "name": "北边宫",
+   "x": 9,
+   "y": 7
+  },
+  {
+   "id": "x-NE",
+   "type": "xing",
+   "owner": -1,
+   "seat": -1,
+   "row": -1,
+   "col": -1,
+   "name": "东北星",
+   "x": 11,
+   "y": 7
+  }
+ ],
+ "adj": [
+  [
+   {
+    "to": 5,
+    "kind": "rail"
+   },
+   {
+    "to": 1,
+    "kind": "rail"
+   },
+   {
+    "to": 6,
+    "kind": "road"
+   },
+   {
+    "to": 120,
+    "kind": "rail"
+   },
+   {
+    "to": 34,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 0,
+    "kind": "rail"
+   },
+   {
+    "to": 6,
+    "kind": "road"
+   },
+   {
+    "to": 2,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 1,
+    "kind": "rail"
+   },
+   {
+    "to": 7,
+    "kind": "road"
+   },
+   {
+    "to": 3,
+    "kind": "rail"
+   },
+   {
+    "to": 6,
+    "kind": "road"
+   },
+   {
+    "to": 8,
+    "kind": "road"
+   },
+   {
+    "to": 121,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 2,
+    "kind": "rail"
+   },
+   {
+    "to": 8,
+    "kind": "road"
+   },
+   {
+    "to": 4,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 3,
+    "kind": "rail"
+   },
+   {
+    "to": 9,
+    "kind": "rail"
+   },
+   {
+    "to": 8,
+    "kind": "road"
+   },
+   {
+    "to": 122,
+    "kind": "rail"
+   },
+   {
+    "to": 90,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 0,
+    "kind": "rail"
+   },
+   {
+    "to": 10,
+    "kind": "rail"
+   },
+   {
+    "to": 6,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 1,
+    "kind": "road"
+   },
+   {
+    "to": 5,
+    "kind": "road"
+   },
+   {
+    "to": 11,
+    "kind": "road"
+   },
+   {
+    "to": 7,
+    "kind": "road"
+   },
+   {
+    "to": 0,
+    "kind": "road"
+   },
+   {
+    "to": 2,
+    "kind": "road"
+   },
+   {
+    "to": 10,
+    "kind": "road"
+   },
+   {
+    "to": 12,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 2,
+    "kind": "road"
+   },
+   {
+    "to": 6,
+    "kind": "road"
+   },
+   {
+    "to": 12,
+    "kind": "road"
+   },
+   {
+    "to": 8,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 3,
+    "kind": "road"
+   },
+   {
+    "to": 7,
+    "kind": "road"
+   },
+   {
+    "to": 13,
+    "kind": "road"
+   },
+   {
+    "to": 9,
+    "kind": "road"
+   },
+   {
+    "to": 2,
+    "kind": "road"
+   },
+   {
+    "to": 4,
+    "kind": "road"
+   },
+   {
+    "to": 12,
+    "kind": "road"
+   },
+   {
+    "to": 14,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 4,
+    "kind": "rail"
+   },
+   {
+    "to": 8,
+    "kind": "road"
+   },
+   {
+    "to": 14,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 5,
+    "kind": "rail"
+   },
+   {
+    "to": 6,
+    "kind": "road"
+   },
+   {
+    "to": 15,
+    "kind": "rail"
+   },
+   {
+    "to": 11,
+    "kind": "road"
+   },
+   {
+    "to": 16,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 6,
+    "kind": "road"
+   },
+   {
+    "to": 10,
+    "kind": "road"
+   },
+   {
+    "to": 16,
+    "kind": "road"
+   },
+   {
+    "to": 12,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 6,
+    "kind": "road"
+   },
+   {
+    "to": 7,
+    "kind": "road"
+   },
+   {
+    "to": 8,
+    "kind": "road"
+   },
+   {
+    "to": 11,
+    "kind": "road"
+   },
+   {
+    "to": 17,
+    "kind": "road"
+   },
+   {
+    "to": 13,
+    "kind": "road"
+   },
+   {
+    "to": 16,
+    "kind": "road"
+   },
+   {
+    "to": 18,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 8,
+    "kind": "road"
+   },
+   {
+    "to": 12,
+    "kind": "road"
+   },
+   {
+    "to": 18,
+    "kind": "road"
+   },
+   {
+    "to": 14,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 8,
+    "kind": "road"
+   },
+   {
+    "to": 9,
+    "kind": "rail"
+   },
+   {
+    "to": 13,
+    "kind": "road"
+   },
+   {
+    "to": 19,
+    "kind": "rail"
+   },
+   {
+    "to": 18,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 10,
+    "kind": "rail"
+   },
+   {
+    "to": 20,
+    "kind": "rail"
+   },
+   {
+    "to": 16,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 11,
+    "kind": "road"
+   },
+   {
+    "to": 12,
+    "kind": "road"
+   },
+   {
+    "to": 15,
+    "kind": "road"
+   },
+   {
+    "to": 21,
+    "kind": "road"
+   },
+   {
+    "to": 17,
+    "kind": "road"
+   },
+   {
+    "to": 10,
+    "kind": "road"
+   },
+   {
+    "to": 20,
+    "kind": "road"
+   },
+   {
+    "to": 22,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 12,
+    "kind": "road"
+   },
+   {
+    "to": 16,
+    "kind": "road"
+   },
+   {
+    "to": 22,
+    "kind": "road"
+   },
+   {
+    "to": 18,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 12,
+    "kind": "road"
+   },
+   {
+    "to": 13,
+    "kind": "road"
+   },
+   {
+    "to": 17,
+    "kind": "road"
+   },
+   {
+    "to": 23,
+    "kind": "road"
+   },
+   {
+    "to": 19,
+    "kind": "road"
+   },
+   {
+    "to": 14,
+    "kind": "road"
+   },
+   {
+    "to": 22,
+    "kind": "road"
+   },
+   {
+    "to": 24,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 14,
+    "kind": "rail"
+   },
+   {
+    "to": 18,
+    "kind": "road"
+   },
+   {
+    "to": 24,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 15,
+    "kind": "rail"
+   },
+   {
+    "to": 16,
+    "kind": "road"
+   },
+   {
+    "to": 25,
+    "kind": "road"
+   },
+   {
+    "to": 21,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 16,
+    "kind": "road"
+   },
+   {
+    "to": 20,
+    "kind": "rail"
+   },
+   {
+    "to": 26,
+    "kind": "road"
+   },
+   {
+    "to": 22,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 16,
+    "kind": "road"
+   },
+   {
+    "to": 17,
+    "kind": "road"
+   },
+   {
+    "to": 18,
+    "kind": "road"
+   },
+   {
+    "to": 21,
+    "kind": "rail"
+   },
+   {
+    "to": 27,
+    "kind": "road"
+   },
+   {
+    "to": 23,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 18,
+    "kind": "road"
+   },
+   {
+    "to": 22,
+    "kind": "rail"
+   },
+   {
+    "to": 28,
+    "kind": "road"
+   },
+   {
+    "to": 24,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 18,
+    "kind": "road"
+   },
+   {
+    "to": 19,
+    "kind": "rail"
+   },
+   {
+    "to": 23,
+    "kind": "rail"
+   },
+   {
+    "to": 29,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 20,
+    "kind": "road"
+   },
+   {
+    "to": 26,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 21,
+    "kind": "road"
+   },
+   {
+    "to": 25,
+    "kind": "road"
+   },
+   {
+    "to": 27,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 22,
+    "kind": "road"
+   },
+   {
+    "to": 26,
+    "kind": "road"
+   },
+   {
+    "to": 28,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 23,
+    "kind": "road"
+   },
+   {
+    "to": 27,
+    "kind": "road"
+   },
+   {
+    "to": 29,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 24,
+    "kind": "road"
+   },
+   {
+    "to": 28,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 35,
+    "kind": "rail"
+   },
+   {
+    "to": 31,
+    "kind": "rail"
+   },
+   {
+    "to": 36,
+    "kind": "road"
+   },
+   {
+    "to": 126,
+    "kind": "rail"
+   },
+   {
+    "to": 64,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 30,
+    "kind": "rail"
+   },
+   {
+    "to": 36,
+    "kind": "road"
+   },
+   {
+    "to": 32,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 31,
+    "kind": "rail"
+   },
+   {
+    "to": 37,
+    "kind": "road"
+   },
+   {
+    "to": 33,
+    "kind": "rail"
+   },
+   {
+    "to": 36,
+    "kind": "road"
+   },
+   {
+    "to": 38,
+    "kind": "road"
+   },
+   {
+    "to": 123,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 32,
+    "kind": "rail"
+   },
+   {
+    "to": 38,
+    "kind": "road"
+   },
+   {
+    "to": 34,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 33,
+    "kind": "rail"
+   },
+   {
+    "to": 39,
+    "kind": "rail"
+   },
+   {
+    "to": 38,
+    "kind": "road"
+   },
+   {
+    "to": 120,
+    "kind": "rail"
+   },
+   {
+    "to": 0,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 30,
+    "kind": "rail"
+   },
+   {
+    "to": 40,
+    "kind": "rail"
+   },
+   {
+    "to": 36,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 31,
+    "kind": "road"
+   },
+   {
+    "to": 35,
+    "kind": "road"
+   },
+   {
+    "to": 41,
+    "kind": "road"
+   },
+   {
+    "to": 37,
+    "kind": "road"
+   },
+   {
+    "to": 30,
+    "kind": "road"
+   },
+   {
+    "to": 32,
+    "kind": "road"
+   },
+   {
+    "to": 40,
+    "kind": "road"
+   },
+   {
+    "to": 42,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 32,
+    "kind": "road"
+   },
+   {
+    "to": 36,
+    "kind": "road"
+   },
+   {
+    "to": 42,
+    "kind": "road"
+   },
+   {
+    "to": 38,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 33,
+    "kind": "road"
+   },
+   {
+    "to": 37,
+    "kind": "road"
+   },
+   {
+    "to": 43,
+    "kind": "road"
+   },
+   {
+    "to": 39,
+    "kind": "road"
+   },
+   {
+    "to": 32,
+    "kind": "road"
+   },
+   {
+    "to": 34,
+    "kind": "road"
+   },
+   {
+    "to": 42,
+    "kind": "road"
+   },
+   {
+    "to": 44,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 34,
+    "kind": "rail"
+   },
+   {
+    "to": 38,
+    "kind": "road"
+   },
+   {
+    "to": 44,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 35,
+    "kind": "rail"
+   },
+   {
+    "to": 36,
+    "kind": "road"
+   },
+   {
+    "to": 45,
+    "kind": "rail"
+   },
+   {
+    "to": 41,
+    "kind": "road"
+   },
+   {
+    "to": 46,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 36,
+    "kind": "road"
+   },
+   {
+    "to": 40,
+    "kind": "road"
+   },
+   {
+    "to": 46,
+    "kind": "road"
+   },
+   {
+    "to": 42,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 36,
+    "kind": "road"
+   },
+   {
+    "to": 37,
+    "kind": "road"
+   },
+   {
+    "to": 38,
+    "kind": "road"
+   },
+   {
+    "to": 41,
+    "kind": "road"
+   },
+   {
+    "to": 47,
+    "kind": "road"
+   },
+   {
+    "to": 43,
+    "kind": "road"
+   },
+   {
+    "to": 46,
+    "kind": "road"
+   },
+   {
+    "to": 48,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 38,
+    "kind": "road"
+   },
+   {
+    "to": 42,
+    "kind": "road"
+   },
+   {
+    "to": 48,
+    "kind": "road"
+   },
+   {
+    "to": 44,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 38,
+    "kind": "road"
+   },
+   {
+    "to": 39,
+    "kind": "rail"
+   },
+   {
+    "to": 43,
+    "kind": "road"
+   },
+   {
+    "to": 49,
+    "kind": "rail"
+   },
+   {
+    "to": 48,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 40,
+    "kind": "rail"
+   },
+   {
+    "to": 50,
+    "kind": "rail"
+   },
+   {
+    "to": 46,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 41,
+    "kind": "road"
+   },
+   {
+    "to": 42,
+    "kind": "road"
+   },
+   {
+    "to": 45,
+    "kind": "road"
+   },
+   {
+    "to": 51,
+    "kind": "road"
+   },
+   {
+    "to": 47,
+    "kind": "road"
+   },
+   {
+    "to": 40,
+    "kind": "road"
+   },
+   {
+    "to": 50,
+    "kind": "road"
+   },
+   {
+    "to": 52,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 42,
+    "kind": "road"
+   },
+   {
+    "to": 46,
+    "kind": "road"
+   },
+   {
+    "to": 52,
+    "kind": "road"
+   },
+   {
+    "to": 48,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 42,
+    "kind": "road"
+   },
+   {
+    "to": 43,
+    "kind": "road"
+   },
+   {
+    "to": 47,
+    "kind": "road"
+   },
+   {
+    "to": 53,
+    "kind": "road"
+   },
+   {
+    "to": 49,
+    "kind": "road"
+   },
+   {
+    "to": 44,
+    "kind": "road"
+   },
+   {
+    "to": 52,
+    "kind": "road"
+   },
+   {
+    "to": 54,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 44,
+    "kind": "rail"
+   },
+   {
+    "to": 48,
+    "kind": "road"
+   },
+   {
+    "to": 54,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 45,
+    "kind": "rail"
+   },
+   {
+    "to": 46,
+    "kind": "road"
+   },
+   {
+    "to": 55,
+    "kind": "road"
+   },
+   {
+    "to": 51,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 46,
+    "kind": "road"
+   },
+   {
+    "to": 50,
+    "kind": "rail"
+   },
+   {
+    "to": 56,
+    "kind": "road"
+   },
+   {
+    "to": 52,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 46,
+    "kind": "road"
+   },
+   {
+    "to": 47,
+    "kind": "road"
+   },
+   {
+    "to": 48,
+    "kind": "road"
+   },
+   {
+    "to": 51,
+    "kind": "rail"
+   },
+   {
+    "to": 57,
+    "kind": "road"
+   },
+   {
+    "to": 53,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 48,
+    "kind": "road"
+   },
+   {
+    "to": 52,
+    "kind": "rail"
+   },
+   {
+    "to": 58,
+    "kind": "road"
+   },
+   {
+    "to": 54,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 48,
+    "kind": "road"
+   },
+   {
+    "to": 49,
+    "kind": "rail"
+   },
+   {
+    "to": 53,
+    "kind": "rail"
+   },
+   {
+    "to": 59,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 50,
+    "kind": "road"
+   },
+   {
+    "to": 56,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 51,
+    "kind": "road"
+   },
+   {
+    "to": 55,
+    "kind": "road"
+   },
+   {
+    "to": 57,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 52,
+    "kind": "road"
+   },
+   {
+    "to": 56,
+    "kind": "road"
+   },
+   {
+    "to": 58,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 53,
+    "kind": "road"
+   },
+   {
+    "to": 57,
+    "kind": "road"
+   },
+   {
+    "to": 59,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 54,
+    "kind": "road"
+   },
+   {
+    "to": 58,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 65,
+    "kind": "rail"
+   },
+   {
+    "to": 61,
+    "kind": "rail"
+   },
+   {
+    "to": 66,
+    "kind": "road"
+   },
+   {
+    "to": 128,
+    "kind": "rail"
+   },
+   {
+    "to": 94,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 60,
+    "kind": "rail"
+   },
+   {
+    "to": 66,
+    "kind": "road"
+   },
+   {
+    "to": 62,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 61,
+    "kind": "rail"
+   },
+   {
+    "to": 67,
+    "kind": "road"
+   },
+   {
+    "to": 63,
+    "kind": "rail"
+   },
+   {
+    "to": 66,
+    "kind": "road"
+   },
+   {
+    "to": 68,
+    "kind": "road"
+   },
+   {
+    "to": 127,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 62,
+    "kind": "rail"
+   },
+   {
+    "to": 68,
+    "kind": "road"
+   },
+   {
+    "to": 64,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 63,
+    "kind": "rail"
+   },
+   {
+    "to": 69,
+    "kind": "rail"
+   },
+   {
+    "to": 68,
+    "kind": "road"
+   },
+   {
+    "to": 126,
+    "kind": "rail"
+   },
+   {
+    "to": 30,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 60,
+    "kind": "rail"
+   },
+   {
+    "to": 70,
+    "kind": "rail"
+   },
+   {
+    "to": 66,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 61,
+    "kind": "road"
+   },
+   {
+    "to": 65,
+    "kind": "road"
+   },
+   {
+    "to": 71,
+    "kind": "road"
+   },
+   {
+    "to": 67,
+    "kind": "road"
+   },
+   {
+    "to": 60,
+    "kind": "road"
+   },
+   {
+    "to": 62,
+    "kind": "road"
+   },
+   {
+    "to": 70,
+    "kind": "road"
+   },
+   {
+    "to": 72,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 62,
+    "kind": "road"
+   },
+   {
+    "to": 66,
+    "kind": "road"
+   },
+   {
+    "to": 72,
+    "kind": "road"
+   },
+   {
+    "to": 68,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 63,
+    "kind": "road"
+   },
+   {
+    "to": 67,
+    "kind": "road"
+   },
+   {
+    "to": 73,
+    "kind": "road"
+   },
+   {
+    "to": 69,
+    "kind": "road"
+   },
+   {
+    "to": 62,
+    "kind": "road"
+   },
+   {
+    "to": 64,
+    "kind": "road"
+   },
+   {
+    "to": 72,
+    "kind": "road"
+   },
+   {
+    "to": 74,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 64,
+    "kind": "rail"
+   },
+   {
+    "to": 68,
+    "kind": "road"
+   },
+   {
+    "to": 74,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 65,
+    "kind": "rail"
+   },
+   {
+    "to": 66,
+    "kind": "road"
+   },
+   {
+    "to": 75,
+    "kind": "rail"
+   },
+   {
+    "to": 71,
+    "kind": "road"
+   },
+   {
+    "to": 76,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 66,
+    "kind": "road"
+   },
+   {
+    "to": 70,
+    "kind": "road"
+   },
+   {
+    "to": 76,
+    "kind": "road"
+   },
+   {
+    "to": 72,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 66,
+    "kind": "road"
+   },
+   {
+    "to": 67,
+    "kind": "road"
+   },
+   {
+    "to": 68,
+    "kind": "road"
+   },
+   {
+    "to": 71,
+    "kind": "road"
+   },
+   {
+    "to": 77,
+    "kind": "road"
+   },
+   {
+    "to": 73,
+    "kind": "road"
+   },
+   {
+    "to": 76,
+    "kind": "road"
+   },
+   {
+    "to": 78,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 68,
+    "kind": "road"
+   },
+   {
+    "to": 72,
+    "kind": "road"
+   },
+   {
+    "to": 78,
+    "kind": "road"
+   },
+   {
+    "to": 74,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 68,
+    "kind": "road"
+   },
+   {
+    "to": 69,
+    "kind": "rail"
+   },
+   {
+    "to": 73,
+    "kind": "road"
+   },
+   {
+    "to": 79,
+    "kind": "rail"
+   },
+   {
+    "to": 78,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 70,
+    "kind": "rail"
+   },
+   {
+    "to": 80,
+    "kind": "rail"
+   },
+   {
+    "to": 76,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 71,
+    "kind": "road"
+   },
+   {
+    "to": 72,
+    "kind": "road"
+   },
+   {
+    "to": 75,
+    "kind": "road"
+   },
+   {
+    "to": 81,
+    "kind": "road"
+   },
+   {
+    "to": 77,
+    "kind": "road"
+   },
+   {
+    "to": 70,
+    "kind": "road"
+   },
+   {
+    "to": 80,
+    "kind": "road"
+   },
+   {
+    "to": 82,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 72,
+    "kind": "road"
+   },
+   {
+    "to": 76,
+    "kind": "road"
+   },
+   {
+    "to": 82,
+    "kind": "road"
+   },
+   {
+    "to": 78,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 72,
+    "kind": "road"
+   },
+   {
+    "to": 73,
+    "kind": "road"
+   },
+   {
+    "to": 77,
+    "kind": "road"
+   },
+   {
+    "to": 83,
+    "kind": "road"
+   },
+   {
+    "to": 79,
+    "kind": "road"
+   },
+   {
+    "to": 74,
+    "kind": "road"
+   },
+   {
+    "to": 82,
+    "kind": "road"
+   },
+   {
+    "to": 84,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 74,
+    "kind": "rail"
+   },
+   {
+    "to": 78,
+    "kind": "road"
+   },
+   {
+    "to": 84,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 75,
+    "kind": "rail"
+   },
+   {
+    "to": 76,
+    "kind": "road"
+   },
+   {
+    "to": 85,
+    "kind": "road"
+   },
+   {
+    "to": 81,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 76,
+    "kind": "road"
+   },
+   {
+    "to": 80,
+    "kind": "rail"
+   },
+   {
+    "to": 86,
+    "kind": "road"
+   },
+   {
+    "to": 82,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 76,
+    "kind": "road"
+   },
+   {
+    "to": 77,
+    "kind": "road"
+   },
+   {
+    "to": 78,
+    "kind": "road"
+   },
+   {
+    "to": 81,
+    "kind": "rail"
+   },
+   {
+    "to": 87,
+    "kind": "road"
+   },
+   {
+    "to": 83,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 78,
+    "kind": "road"
+   },
+   {
+    "to": 82,
+    "kind": "rail"
+   },
+   {
+    "to": 88,
+    "kind": "road"
+   },
+   {
+    "to": 84,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 78,
+    "kind": "road"
+   },
+   {
+    "to": 79,
+    "kind": "rail"
+   },
+   {
+    "to": 83,
+    "kind": "rail"
+   },
+   {
+    "to": 89,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 80,
+    "kind": "road"
+   },
+   {
+    "to": 86,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 81,
+    "kind": "road"
+   },
+   {
+    "to": 85,
+    "kind": "road"
+   },
+   {
+    "to": 87,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 82,
+    "kind": "road"
+   },
+   {
+    "to": 86,
+    "kind": "road"
+   },
+   {
+    "to": 88,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 83,
+    "kind": "road"
+   },
+   {
+    "to": 87,
+    "kind": "road"
+   },
+   {
+    "to": 89,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 84,
+    "kind": "road"
+   },
+   {
+    "to": 88,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 95,
+    "kind": "rail"
+   },
+   {
+    "to": 91,
+    "kind": "rail"
+   },
+   {
+    "to": 96,
+    "kind": "road"
+   },
+   {
+    "to": 122,
+    "kind": "rail"
+   },
+   {
+    "to": 4,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 90,
+    "kind": "rail"
+   },
+   {
+    "to": 96,
+    "kind": "road"
+   },
+   {
+    "to": 92,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 91,
+    "kind": "rail"
+   },
+   {
+    "to": 97,
+    "kind": "road"
+   },
+   {
+    "to": 93,
+    "kind": "rail"
+   },
+   {
+    "to": 96,
+    "kind": "road"
+   },
+   {
+    "to": 98,
+    "kind": "road"
+   },
+   {
+    "to": 125,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 92,
+    "kind": "rail"
+   },
+   {
+    "to": 98,
+    "kind": "road"
+   },
+   {
+    "to": 94,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 93,
+    "kind": "rail"
+   },
+   {
+    "to": 99,
+    "kind": "rail"
+   },
+   {
+    "to": 98,
+    "kind": "road"
+   },
+   {
+    "to": 128,
+    "kind": "rail"
+   },
+   {
+    "to": 60,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 90,
+    "kind": "rail"
+   },
+   {
+    "to": 100,
+    "kind": "rail"
+   },
+   {
+    "to": 96,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 91,
+    "kind": "road"
+   },
+   {
+    "to": 95,
+    "kind": "road"
+   },
+   {
+    "to": 101,
+    "kind": "road"
+   },
+   {
+    "to": 97,
+    "kind": "road"
+   },
+   {
+    "to": 90,
+    "kind": "road"
+   },
+   {
+    "to": 92,
+    "kind": "road"
+   },
+   {
+    "to": 100,
+    "kind": "road"
+   },
+   {
+    "to": 102,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 92,
+    "kind": "road"
+   },
+   {
+    "to": 96,
+    "kind": "road"
+   },
+   {
+    "to": 102,
+    "kind": "road"
+   },
+   {
+    "to": 98,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 93,
+    "kind": "road"
+   },
+   {
+    "to": 97,
+    "kind": "road"
+   },
+   {
+    "to": 103,
+    "kind": "road"
+   },
+   {
+    "to": 99,
+    "kind": "road"
+   },
+   {
+    "to": 92,
+    "kind": "road"
+   },
+   {
+    "to": 94,
+    "kind": "road"
+   },
+   {
+    "to": 102,
+    "kind": "road"
+   },
+   {
+    "to": 104,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 94,
+    "kind": "rail"
+   },
+   {
+    "to": 98,
+    "kind": "road"
+   },
+   {
+    "to": 104,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 95,
+    "kind": "rail"
+   },
+   {
+    "to": 96,
+    "kind": "road"
+   },
+   {
+    "to": 105,
+    "kind": "rail"
+   },
+   {
+    "to": 101,
+    "kind": "road"
+   },
+   {
+    "to": 106,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 96,
+    "kind": "road"
+   },
+   {
+    "to": 100,
+    "kind": "road"
+   },
+   {
+    "to": 106,
+    "kind": "road"
+   },
+   {
+    "to": 102,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 96,
+    "kind": "road"
+   },
+   {
+    "to": 97,
+    "kind": "road"
+   },
+   {
+    "to": 98,
+    "kind": "road"
+   },
+   {
+    "to": 101,
+    "kind": "road"
+   },
+   {
+    "to": 107,
+    "kind": "road"
+   },
+   {
+    "to": 103,
+    "kind": "road"
+   },
+   {
+    "to": 106,
+    "kind": "road"
+   },
+   {
+    "to": 108,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 98,
+    "kind": "road"
+   },
+   {
+    "to": 102,
+    "kind": "road"
+   },
+   {
+    "to": 108,
+    "kind": "road"
+   },
+   {
+    "to": 104,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 98,
+    "kind": "road"
+   },
+   {
+    "to": 99,
+    "kind": "rail"
+   },
+   {
+    "to": 103,
+    "kind": "road"
+   },
+   {
+    "to": 109,
+    "kind": "rail"
+   },
+   {
+    "to": 108,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 100,
+    "kind": "rail"
+   },
+   {
+    "to": 110,
+    "kind": "rail"
+   },
+   {
+    "to": 106,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 101,
+    "kind": "road"
+   },
+   {
+    "to": 102,
+    "kind": "road"
+   },
+   {
+    "to": 105,
+    "kind": "road"
+   },
+   {
+    "to": 111,
+    "kind": "road"
+   },
+   {
+    "to": 107,
+    "kind": "road"
+   },
+   {
+    "to": 100,
+    "kind": "road"
+   },
+   {
+    "to": 110,
+    "kind": "road"
+   },
+   {
+    "to": 112,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 102,
+    "kind": "road"
+   },
+   {
+    "to": 106,
+    "kind": "road"
+   },
+   {
+    "to": 112,
+    "kind": "road"
+   },
+   {
+    "to": 108,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 102,
+    "kind": "road"
+   },
+   {
+    "to": 103,
+    "kind": "road"
+   },
+   {
+    "to": 107,
+    "kind": "road"
+   },
+   {
+    "to": 113,
+    "kind": "road"
+   },
+   {
+    "to": 109,
+    "kind": "road"
+   },
+   {
+    "to": 104,
+    "kind": "road"
+   },
+   {
+    "to": 112,
+    "kind": "road"
+   },
+   {
+    "to": 114,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 104,
+    "kind": "rail"
+   },
+   {
+    "to": 108,
+    "kind": "road"
+   },
+   {
+    "to": 114,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 105,
+    "kind": "rail"
+   },
+   {
+    "to": 106,
+    "kind": "road"
+   },
+   {
+    "to": 115,
+    "kind": "road"
+   },
+   {
+    "to": 111,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 106,
+    "kind": "road"
+   },
+   {
+    "to": 110,
+    "kind": "rail"
+   },
+   {
+    "to": 116,
+    "kind": "road"
+   },
+   {
+    "to": 112,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 106,
+    "kind": "road"
+   },
+   {
+    "to": 107,
+    "kind": "road"
+   },
+   {
+    "to": 108,
+    "kind": "road"
+   },
+   {
+    "to": 111,
+    "kind": "rail"
+   },
+   {
+    "to": 117,
+    "kind": "road"
+   },
+   {
+    "to": 113,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 108,
+    "kind": "road"
+   },
+   {
+    "to": 112,
+    "kind": "rail"
+   },
+   {
+    "to": 118,
+    "kind": "road"
+   },
+   {
+    "to": 114,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 108,
+    "kind": "road"
+   },
+   {
+    "to": 109,
+    "kind": "rail"
+   },
+   {
+    "to": 113,
+    "kind": "rail"
+   },
+   {
+    "to": 119,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 110,
+    "kind": "road"
+   },
+   {
+    "to": 116,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 111,
+    "kind": "road"
+   },
+   {
+    "to": 115,
+    "kind": "road"
+   },
+   {
+    "to": 117,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 112,
+    "kind": "road"
+   },
+   {
+    "to": 116,
+    "kind": "road"
+   },
+   {
+    "to": 118,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 113,
+    "kind": "road"
+   },
+   {
+    "to": 117,
+    "kind": "road"
+   },
+   {
+    "to": 119,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 114,
+    "kind": "road"
+   },
+   {
+    "to": 118,
+    "kind": "road"
+   }
+  ],
+  [
+   {
+    "to": 121,
+    "kind": "rail"
+   },
+   {
+    "to": 123,
+    "kind": "rail"
+   },
+   {
+    "to": 0,
+    "kind": "rail"
+   },
+   {
+    "to": 34,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 120,
+    "kind": "rail"
+   },
+   {
+    "to": 122,
+    "kind": "rail"
+   },
+   {
+    "to": 124,
+    "kind": "rail"
+   },
+   {
+    "to": 2,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 121,
+    "kind": "rail"
+   },
+   {
+    "to": 125,
+    "kind": "rail"
+   },
+   {
+    "to": 4,
+    "kind": "rail"
+   },
+   {
+    "to": 90,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 126,
+    "kind": "rail"
+   },
+   {
+    "to": 120,
+    "kind": "rail"
+   },
+   {
+    "to": 124,
+    "kind": "rail"
+   },
+   {
+    "to": 32,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 121,
+    "kind": "rail"
+   },
+   {
+    "to": 127,
+    "kind": "rail"
+   },
+   {
+    "to": 123,
+    "kind": "rail"
+   },
+   {
+    "to": 125,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 122,
+    "kind": "rail"
+   },
+   {
+    "to": 128,
+    "kind": "rail"
+   },
+   {
+    "to": 124,
+    "kind": "rail"
+   },
+   {
+    "to": 92,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 127,
+    "kind": "rail"
+   },
+   {
+    "to": 123,
+    "kind": "rail"
+   },
+   {
+    "to": 30,
+    "kind": "rail"
+   },
+   {
+    "to": 64,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 128,
+    "kind": "rail"
+   },
+   {
+    "to": 126,
+    "kind": "rail"
+   },
+   {
+    "to": 124,
+    "kind": "rail"
+   },
+   {
+    "to": 62,
+    "kind": "rail"
+   }
+  ],
+  [
+   {
+    "to": 125,
+    "kind": "rail"
+   },
+   {
+    "to": 127,
+    "kind": "rail"
+   },
+   {
+    "to": 60,
+    "kind": "rail"
+   },
+   {
+    "to": 94,
+    "kind": "rail"
+   }
+  ]
+ ],
+ "railAdj": [
+  [
+   5,
+   1,
+   120,
+   34
+  ],
+  [
+   0,
+   2
+  ],
+  [
+   1,
+   3,
+   121
+  ],
+  [
+   2,
+   4
+  ],
+  [
+   3,
+   9,
+   122,
+   90
+  ],
+  [
+   0,
+   10
+  ],
+  [],
+  [],
+  [],
+  [
+   4,
+   14
+  ],
+  [
+   5,
+   15
+  ],
+  [],
+  [],
+  [],
+  [
+   9,
+   19
+  ],
+  [
+   10,
+   20
+  ],
+  [],
+  [],
+  [],
+  [
+   14,
+   24
+  ],
+  [
+   15,
+   21
+  ],
+  [
+   20,
+   22
+  ],
+  [
+   21,
+   23
+  ],
+  [
+   22,
+   24
+  ],
+  [
+   19,
+   23
+  ],
+  [],
+  [],
+  [],
+  [],
+  [],
+  [
+   35,
+   31,
+   126,
+   64
+  ],
+  [
+   30,
+   32
+  ],
+  [
+   31,
+   33,
+   123
+  ],
+  [
+   32,
+   34
+  ],
+  [
+   33,
+   39,
+   120,
+   0
+  ],
+  [
+   30,
+   40
+  ],
+  [],
+  [],
+  [],
+  [
+   34,
+   44
+  ],
+  [
+   35,
+   45
+  ],
+  [],
+  [],
+  [],
+  [
+   39,
+   49
+  ],
+  [
+   40,
+   50
+  ],
+  [],
+  [],
+  [],
+  [
+   44,
+   54
+  ],
+  [
+   45,
+   51
+  ],
+  [
+   50,
+   52
+  ],
+  [
+   51,
+   53
+  ],
+  [
+   52,
+   54
+  ],
+  [
+   49,
+   53
+  ],
+  [],
+  [],
+  [],
+  [],
+  [],
+  [
+   65,
+   61,
+   128,
+   94
+  ],
+  [
+   60,
+   62
+  ],
+  [
+   61,
+   63,
+   127
+  ],
+  [
+   62,
+   64
+  ],
+  [
+   63,
+   69,
+   126,
+   30
+  ],
+  [
+   60,
+   70
+  ],
+  [],
+  [],
+  [],
+  [
+   64,
+   74
+  ],
+  [
+   65,
+   75
+  ],
+  [],
+  [],
+  [],
+  [
+   69,
+   79
+  ],
+  [
+   70,
+   80
+  ],
+  [],
+  [],
+  [],
+  [
+   74,
+   84
+  ],
+  [
+   75,
+   81
+  ],
+  [
+   80,
+   82
+  ],
+  [
+   81,
+   83
+  ],
+  [
+   82,
+   84
+  ],
+  [
+   79,
+   83
+  ],
+  [],
+  [],
+  [],
+  [],
+  [],
+  [
+   95,
+   91,
+   122,
+   4
+  ],
+  [
+   90,
+   92
+  ],
+  [
+   91,
+   93,
+   125
+  ],
+  [
+   92,
+   94
+  ],
+  [
+   93,
+   99,
+   128,
+   60
+  ],
+  [
+   90,
+   100
+  ],
+  [],
+  [],
+  [],
+  [
+   94,
+   104
+  ],
+  [
+   95,
+   105
+  ],
+  [],
+  [],
+  [],
+  [
+   99,
+   109
+  ],
+  [
+   100,
+   110
+  ],
+  [],
+  [],
+  [],
+  [
+   104,
+   114
+  ],
+  [
+   105,
+   111
+  ],
+  [
+   110,
+   112
+  ],
+  [
+   111,
+   113
+  ],
+  [
+   112,
+   114
+  ],
+  [
+   109,
+   113
+  ],
+  [],
+  [],
+  [],
+  [],
+  [],
+  [
+   121,
+   123,
+   0,
+   34
+  ],
+  [
+   2,
+   120,
+   122,
+   124
+  ],
+  [
+   121,
+   125,
+   4,
+   90
+  ],
+  [
+   32,
+   120,
+   124,
+   126
+  ],
+  [
+   121,
+   127,
+   123,
+   125
+  ],
+  [
+   92,
+   122,
+   124,
+   128
+  ],
+  [
+   127,
+   123,
+   30,
+   64
+  ],
+  [
+   62,
+   124,
+   126,
+   128
+  ],
+  [
+   125,
+   127,
+   60,
+   94
+  ]
+ ],
+ "turns": {
+  "0": {},
+  "4": {},
+  "20": {},
+  "24": {},
+  "30": {},
+  "34": {},
+  "50": {},
+  "54": {},
+  "60": {},
+  "64": {},
+  "80": {},
+  "84": {},
+  "90": {},
+  "94": {},
+  "110": {},
+  "114": {},
+  "120": {},
+  "121": {},
+  "122": {},
+  "123": {},
+  "124": {},
+  "125": {},
+  "126": {},
+  "127": {},
+  "128": {}
+ },
+ "edges": [
+  {
+   "a": "s0r1c1",
+   "b": "s0r2c1",
+   "kind": "rail"
+  },
+  {
+   "a": "s0r1c1",
+   "b": "s0r1c2",
+   "kind": "rail"
+  },
+  {
+   "a": "s0r1c2",
+   "b": "s0r2c2",
+   "kind": "road"
+  },
+  {
+   "a": "s0r1c2",
+   "b": "s0r1c3",
+   "kind": "rail"
+  },
+  {
+   "a": "s0r1c3",
+   "b": "s0r2c3",
+   "kind": "road"
+  },
+  {
+   "a": "s0r1c3",
+   "b": "s0r1c4",
+   "kind": "rail"
+  },
+  {
+   "a": "s0r1c4",
+   "b": "s0r2c4",
+   "kind": "road"
+  },
+  {
+   "a": "s0r1c4",
+   "b": "s0r1c5",
+   "kind": "rail"
+  },
+  {
+   "a": "s0r1c5",
+   "b": "s0r2c5",
+   "kind": "rail"
+  },
+  {
+   "a": "s0r2c1",
+   "b": "s0r3c1",
+   "kind": "rail"
+  },
+  {
+   "a": "s0r2c1",
+   "b": "s0r2c2",
+   "kind": "road"
+  },
+  {
+   "a": "s0r2c2",
+   "b": "s0r3c2",
+   "kind": "road"
+  },
+  {
+   "a": "s0r2c2",
+   "b": "s0r2c3",
+   "kind": "road"
+  },
+  {
+   "a": "s0r2c2",
+   "b": "s0r1c1",
+   "kind": "road"
+  },
+  {
+   "a": "s0r2c2",
+   "b": "s0r1c3",
+   "kind": "road"
+  },
+  {
+   "a": "s0r2c2",
+   "b": "s0r3c1",
+   "kind": "road"
+  },
+  {
+   "a": "s0r2c2",
+   "b": "s0r3c3",
+   "kind": "road"
+  },
+  {
+   "a": "s0r2c3",
+   "b": "s0r3c3",
+   "kind": "road"
+  },
+  {
+   "a": "s0r2c3",
+   "b": "s0r2c4",
+   "kind": "road"
+  },
+  {
+   "a": "s0r2c4",
+   "b": "s0r3c4",
+   "kind": "road"
+  },
+  {
+   "a": "s0r2c4",
+   "b": "s0r2c5",
+   "kind": "road"
+  },
+  {
+   "a": "s0r2c4",
+   "b": "s0r1c3",
+   "kind": "road"
+  },
+  {
+   "a": "s0r2c4",
+   "b": "s0r1c5",
+   "kind": "road"
+  },
+  {
+   "a": "s0r2c4",
+   "b": "s0r3c3",
+   "kind": "road"
+  },
+  {
+   "a": "s0r2c4",
+   "b": "s0r3c5",
+   "kind": "road"
+  },
+  {
+   "a": "s0r2c5",
+   "b": "s0r3c5",
+   "kind": "rail"
+  },
+  {
+   "a": "s0r3c1",
+   "b": "s0r4c1",
+   "kind": "rail"
+  },
+  {
+   "a": "s0r3c1",
+   "b": "s0r3c2",
+   "kind": "road"
+  },
+  {
+   "a": "s0r3c2",
+   "b": "s0r4c2",
+   "kind": "road"
+  },
+  {
+   "a": "s0r3c2",
+   "b": "s0r3c3",
+   "kind": "road"
+  },
+  {
+   "a": "s0r3c3",
+   "b": "s0r4c3",
+   "kind": "road"
+  },
+  {
+   "a": "s0r3c3",
+   "b": "s0r3c4",
+   "kind": "road"
+  },
+  {
+   "a": "s0r3c3",
+   "b": "s0r4c2",
+   "kind": "road"
+  },
+  {
+   "a": "s0r3c3",
+   "b": "s0r4c4",
+   "kind": "road"
+  },
+  {
+   "a": "s0r3c4",
+   "b": "s0r4c4",
+   "kind": "road"
+  },
+  {
+   "a": "s0r3c4",
+   "b": "s0r3c5",
+   "kind": "road"
+  },
+  {
+   "a": "s0r3c5",
+   "b": "s0r4c5",
+   "kind": "rail"
+  },
+  {
+   "a": "s0r4c1",
+   "b": "s0r5c1",
+   "kind": "rail"
+  },
+  {
+   "a": "s0r4c1",
+   "b": "s0r4c2",
+   "kind": "road"
+  },
+  {
+   "a": "s0r4c2",
+   "b": "s0r5c2",
+   "kind": "road"
+  },
+  {
+   "a": "s0r4c2",
+   "b": "s0r4c3",
+   "kind": "road"
+  },
+  {
+   "a": "s0r4c2",
+   "b": "s0r3c1",
+   "kind": "road"
+  },
+  {
+   "a": "s0r4c2",
+   "b": "s0r5c1",
+   "kind": "road"
+  },
+  {
+   "a": "s0r4c2",
+   "b": "s0r5c3",
+   "kind": "road"
+  },
+  {
+   "a": "s0r4c3",
+   "b": "s0r5c3",
+   "kind": "road"
+  },
+  {
+   "a": "s0r4c3",
+   "b": "s0r4c4",
+   "kind": "road"
+  },
+  {
+   "a": "s0r4c4",
+   "b": "s0r5c4",
+   "kind": "road"
+  },
+  {
+   "a": "s0r4c4",
+   "b": "s0r4c5",
+   "kind": "road"
+  },
+  {
+   "a": "s0r4c4",
+   "b": "s0r3c5",
+   "kind": "road"
+  },
+  {
+   "a": "s0r4c4",
+   "b": "s0r5c3",
+   "kind": "road"
+  },
+  {
+   "a": "s0r4c4",
+   "b": "s0r5c5",
+   "kind": "road"
+  },
+  {
+   "a": "s0r4c5",
+   "b": "s0r5c5",
+   "kind": "rail"
+  },
+  {
+   "a": "s0r5c1",
+   "b": "s0r6c1",
+   "kind": "road"
+  },
+  {
+   "a": "s0r5c1",
+   "b": "s0r5c2",
+   "kind": "rail"
+  },
+  {
+   "a": "s0r5c2",
+   "b": "s0r6c2",
+   "kind": "road"
+  },
+  {
+   "a": "s0r5c2",
+   "b": "s0r5c3",
+   "kind": "rail"
+  },
+  {
+   "a": "s0r5c3",
+   "b": "s0r6c3",
+   "kind": "road"
+  },
+  {
+   "a": "s0r5c3",
+   "b": "s0r5c4",
+   "kind": "rail"
+  },
+  {
+   "a": "s0r5c4",
+   "b": "s0r6c4",
+   "kind": "road"
+  },
+  {
+   "a": "s0r5c4",
+   "b": "s0r5c5",
+   "kind": "rail"
+  },
+  {
+   "a": "s0r5c5",
+   "b": "s0r6c5",
+   "kind": "road"
+  },
+  {
+   "a": "s0r6c1",
+   "b": "s0r6c2",
+   "kind": "road"
+  },
+  {
+   "a": "s0r6c2",
+   "b": "s0r6c3",
+   "kind": "road"
+  },
+  {
+   "a": "s0r6c3",
+   "b": "s0r6c4",
+   "kind": "road"
+  },
+  {
+   "a": "s0r6c4",
+   "b": "s0r6c5",
+   "kind": "road"
+  },
+  {
+   "a": "s1r1c1",
+   "b": "s1r2c1",
+   "kind": "rail"
+  },
+  {
+   "a": "s1r1c1",
+   "b": "s1r1c2",
+   "kind": "rail"
+  },
+  {
+   "a": "s1r1c2",
+   "b": "s1r2c2",
+   "kind": "road"
+  },
+  {
+   "a": "s1r1c2",
+   "b": "s1r1c3",
+   "kind": "rail"
+  },
+  {
+   "a": "s1r1c3",
+   "b": "s1r2c3",
+   "kind": "road"
+  },
+  {
+   "a": "s1r1c3",
+   "b": "s1r1c4",
+   "kind": "rail"
+  },
+  {
+   "a": "s1r1c4",
+   "b": "s1r2c4",
+   "kind": "road"
+  },
+  {
+   "a": "s1r1c4",
+   "b": "s1r1c5",
+   "kind": "rail"
+  },
+  {
+   "a": "s1r1c5",
+   "b": "s1r2c5",
+   "kind": "rail"
+  },
+  {
+   "a": "s1r2c1",
+   "b": "s1r3c1",
+   "kind": "rail"
+  },
+  {
+   "a": "s1r2c1",
+   "b": "s1r2c2",
+   "kind": "road"
+  },
+  {
+   "a": "s1r2c2",
+   "b": "s1r3c2",
+   "kind": "road"
+  },
+  {
+   "a": "s1r2c2",
+   "b": "s1r2c3",
+   "kind": "road"
+  },
+  {
+   "a": "s1r2c2",
+   "b": "s1r1c1",
+   "kind": "road"
+  },
+  {
+   "a": "s1r2c2",
+   "b": "s1r1c3",
+   "kind": "road"
+  },
+  {
+   "a": "s1r2c2",
+   "b": "s1r3c1",
+   "kind": "road"
+  },
+  {
+   "a": "s1r2c2",
+   "b": "s1r3c3",
+   "kind": "road"
+  },
+  {
+   "a": "s1r2c3",
+   "b": "s1r3c3",
+   "kind": "road"
+  },
+  {
+   "a": "s1r2c3",
+   "b": "s1r2c4",
+   "kind": "road"
+  },
+  {
+   "a": "s1r2c4",
+   "b": "s1r3c4",
+   "kind": "road"
+  },
+  {
+   "a": "s1r2c4",
+   "b": "s1r2c5",
+   "kind": "road"
+  },
+  {
+   "a": "s1r2c4",
+   "b": "s1r1c3",
+   "kind": "road"
+  },
+  {
+   "a": "s1r2c4",
+   "b": "s1r1c5",
+   "kind": "road"
+  },
+  {
+   "a": "s1r2c4",
+   "b": "s1r3c3",
+   "kind": "road"
+  },
+  {
+   "a": "s1r2c4",
+   "b": "s1r3c5",
+   "kind": "road"
+  },
+  {
+   "a": "s1r2c5",
+   "b": "s1r3c5",
+   "kind": "rail"
+  },
+  {
+   "a": "s1r3c1",
+   "b": "s1r4c1",
+   "kind": "rail"
+  },
+  {
+   "a": "s1r3c1",
+   "b": "s1r3c2",
+   "kind": "road"
+  },
+  {
+   "a": "s1r3c2",
+   "b": "s1r4c2",
+   "kind": "road"
+  },
+  {
+   "a": "s1r3c2",
+   "b": "s1r3c3",
+   "kind": "road"
+  },
+  {
+   "a": "s1r3c3",
+   "b": "s1r4c3",
+   "kind": "road"
+  },
+  {
+   "a": "s1r3c3",
+   "b": "s1r3c4",
+   "kind": "road"
+  },
+  {
+   "a": "s1r3c3",
+   "b": "s1r4c2",
+   "kind": "road"
+  },
+  {
+   "a": "s1r3c3",
+   "b": "s1r4c4",
+   "kind": "road"
+  },
+  {
+   "a": "s1r3c4",
+   "b": "s1r4c4",
+   "kind": "road"
+  },
+  {
+   "a": "s1r3c4",
+   "b": "s1r3c5",
+   "kind": "road"
+  },
+  {
+   "a": "s1r3c5",
+   "b": "s1r4c5",
+   "kind": "rail"
+  },
+  {
+   "a": "s1r4c1",
+   "b": "s1r5c1",
+   "kind": "rail"
+  },
+  {
+   "a": "s1r4c1",
+   "b": "s1r4c2",
+   "kind": "road"
+  },
+  {
+   "a": "s1r4c2",
+   "b": "s1r5c2",
+   "kind": "road"
+  },
+  {
+   "a": "s1r4c2",
+   "b": "s1r4c3",
+   "kind": "road"
+  },
+  {
+   "a": "s1r4c2",
+   "b": "s1r3c1",
+   "kind": "road"
+  },
+  {
+   "a": "s1r4c2",
+   "b": "s1r5c1",
+   "kind": "road"
+  },
+  {
+   "a": "s1r4c2",
+   "b": "s1r5c3",
+   "kind": "road"
+  },
+  {
+   "a": "s1r4c3",
+   "b": "s1r5c3",
+   "kind": "road"
+  },
+  {
+   "a": "s1r4c3",
+   "b": "s1r4c4",
+   "kind": "road"
+  },
+  {
+   "a": "s1r4c4",
+   "b": "s1r5c4",
+   "kind": "road"
+  },
+  {
+   "a": "s1r4c4",
+   "b": "s1r4c5",
+   "kind": "road"
+  },
+  {
+   "a": "s1r4c4",
+   "b": "s1r3c5",
+   "kind": "road"
+  },
+  {
+   "a": "s1r4c4",
+   "b": "s1r5c3",
+   "kind": "road"
+  },
+  {
+   "a": "s1r4c4",
+   "b": "s1r5c5",
+   "kind": "road"
+  },
+  {
+   "a": "s1r4c5",
+   "b": "s1r5c5",
+   "kind": "rail"
+  },
+  {
+   "a": "s1r5c1",
+   "b": "s1r6c1",
+   "kind": "road"
+  },
+  {
+   "a": "s1r5c1",
+   "b": "s1r5c2",
+   "kind": "rail"
+  },
+  {
+   "a": "s1r5c2",
+   "b": "s1r6c2",
+   "kind": "road"
+  },
+  {
+   "a": "s1r5c2",
+   "b": "s1r5c3",
+   "kind": "rail"
+  },
+  {
+   "a": "s1r5c3",
+   "b": "s1r6c3",
+   "kind": "road"
+  },
+  {
+   "a": "s1r5c3",
+   "b": "s1r5c4",
+   "kind": "rail"
+  },
+  {
+   "a": "s1r5c4",
+   "b": "s1r6c4",
+   "kind": "road"
+  },
+  {
+   "a": "s1r5c4",
+   "b": "s1r5c5",
+   "kind": "rail"
+  },
+  {
+   "a": "s1r5c5",
+   "b": "s1r6c5",
+   "kind": "road"
+  },
+  {
+   "a": "s1r6c1",
+   "b": "s1r6c2",
+   "kind": "road"
+  },
+  {
+   "a": "s1r6c2",
+   "b": "s1r6c3",
+   "kind": "road"
+  },
+  {
+   "a": "s1r6c3",
+   "b": "s1r6c4",
+   "kind": "road"
+  },
+  {
+   "a": "s1r6c4",
+   "b": "s1r6c5",
+   "kind": "road"
+  },
+  {
+   "a": "s2r1c1",
+   "b": "s2r2c1",
+   "kind": "rail"
+  },
+  {
+   "a": "s2r1c1",
+   "b": "s2r1c2",
+   "kind": "rail"
+  },
+  {
+   "a": "s2r1c2",
+   "b": "s2r2c2",
+   "kind": "road"
+  },
+  {
+   "a": "s2r1c2",
+   "b": "s2r1c3",
+   "kind": "rail"
+  },
+  {
+   "a": "s2r1c3",
+   "b": "s2r2c3",
+   "kind": "road"
+  },
+  {
+   "a": "s2r1c3",
+   "b": "s2r1c4",
+   "kind": "rail"
+  },
+  {
+   "a": "s2r1c4",
+   "b": "s2r2c4",
+   "kind": "road"
+  },
+  {
+   "a": "s2r1c4",
+   "b": "s2r1c5",
+   "kind": "rail"
+  },
+  {
+   "a": "s2r1c5",
+   "b": "s2r2c5",
+   "kind": "rail"
+  },
+  {
+   "a": "s2r2c1",
+   "b": "s2r3c1",
+   "kind": "rail"
+  },
+  {
+   "a": "s2r2c1",
+   "b": "s2r2c2",
+   "kind": "road"
+  },
+  {
+   "a": "s2r2c2",
+   "b": "s2r3c2",
+   "kind": "road"
+  },
+  {
+   "a": "s2r2c2",
+   "b": "s2r2c3",
+   "kind": "road"
+  },
+  {
+   "a": "s2r2c2",
+   "b": "s2r1c1",
+   "kind": "road"
+  },
+  {
+   "a": "s2r2c2",
+   "b": "s2r1c3",
+   "kind": "road"
+  },
+  {
+   "a": "s2r2c2",
+   "b": "s2r3c1",
+   "kind": "road"
+  },
+  {
+   "a": "s2r2c2",
+   "b": "s2r3c3",
+   "kind": "road"
+  },
+  {
+   "a": "s2r2c3",
+   "b": "s2r3c3",
+   "kind": "road"
+  },
+  {
+   "a": "s2r2c3",
+   "b": "s2r2c4",
+   "kind": "road"
+  },
+  {
+   "a": "s2r2c4",
+   "b": "s2r3c4",
+   "kind": "road"
+  },
+  {
+   "a": "s2r2c4",
+   "b": "s2r2c5",
+   "kind": "road"
+  },
+  {
+   "a": "s2r2c4",
+   "b": "s2r1c3",
+   "kind": "road"
+  },
+  {
+   "a": "s2r2c4",
+   "b": "s2r1c5",
+   "kind": "road"
+  },
+  {
+   "a": "s2r2c4",
+   "b": "s2r3c3",
+   "kind": "road"
+  },
+  {
+   "a": "s2r2c4",
+   "b": "s2r3c5",
+   "kind": "road"
+  },
+  {
+   "a": "s2r2c5",
+   "b": "s2r3c5",
+   "kind": "rail"
+  },
+  {
+   "a": "s2r3c1",
+   "b": "s2r4c1",
+   "kind": "rail"
+  },
+  {
+   "a": "s2r3c1",
+   "b": "s2r3c2",
+   "kind": "road"
+  },
+  {
+   "a": "s2r3c2",
+   "b": "s2r4c2",
+   "kind": "road"
+  },
+  {
+   "a": "s2r3c2",
+   "b": "s2r3c3",
+   "kind": "road"
+  },
+  {
+   "a": "s2r3c3",
+   "b": "s2r4c3",
+   "kind": "road"
+  },
+  {
+   "a": "s2r3c3",
+   "b": "s2r3c4",
+   "kind": "road"
+  },
+  {
+   "a": "s2r3c3",
+   "b": "s2r4c2",
+   "kind": "road"
+  },
+  {
+   "a": "s2r3c3",
+   "b": "s2r4c4",
+   "kind": "road"
+  },
+  {
+   "a": "s2r3c4",
+   "b": "s2r4c4",
+   "kind": "road"
+  },
+  {
+   "a": "s2r3c4",
+   "b": "s2r3c5",
+   "kind": "road"
+  },
+  {
+   "a": "s2r3c5",
+   "b": "s2r4c5",
+   "kind": "rail"
+  },
+  {
+   "a": "s2r4c1",
+   "b": "s2r5c1",
+   "kind": "rail"
+  },
+  {
+   "a": "s2r4c1",
+   "b": "s2r4c2",
+   "kind": "road"
+  },
+  {
+   "a": "s2r4c2",
+   "b": "s2r5c2",
+   "kind": "road"
+  },
+  {
+   "a": "s2r4c2",
+   "b": "s2r4c3",
+   "kind": "road"
+  },
+  {
+   "a": "s2r4c2",
+   "b": "s2r3c1",
+   "kind": "road"
+  },
+  {
+   "a": "s2r4c2",
+   "b": "s2r5c1",
+   "kind": "road"
+  },
+  {
+   "a": "s2r4c2",
+   "b": "s2r5c3",
+   "kind": "road"
+  },
+  {
+   "a": "s2r4c3",
+   "b": "s2r5c3",
+   "kind": "road"
+  },
+  {
+   "a": "s2r4c3",
+   "b": "s2r4c4",
+   "kind": "road"
+  },
+  {
+   "a": "s2r4c4",
+   "b": "s2r5c4",
+   "kind": "road"
+  },
+  {
+   "a": "s2r4c4",
+   "b": "s2r4c5",
+   "kind": "road"
+  },
+  {
+   "a": "s2r4c4",
+   "b": "s2r3c5",
+   "kind": "road"
+  },
+  {
+   "a": "s2r4c4",
+   "b": "s2r5c3",
+   "kind": "road"
+  },
+  {
+   "a": "s2r4c4",
+   "b": "s2r5c5",
+   "kind": "road"
+  },
+  {
+   "a": "s2r4c5",
+   "b": "s2r5c5",
+   "kind": "rail"
+  },
+  {
+   "a": "s2r5c1",
+   "b": "s2r6c1",
+   "kind": "road"
+  },
+  {
+   "a": "s2r5c1",
+   "b": "s2r5c2",
+   "kind": "rail"
+  },
+  {
+   "a": "s2r5c2",
+   "b": "s2r6c2",
+   "kind": "road"
+  },
+  {
+   "a": "s2r5c2",
+   "b": "s2r5c3",
+   "kind": "rail"
+  },
+  {
+   "a": "s2r5c3",
+   "b": "s2r6c3",
+   "kind": "road"
+  },
+  {
+   "a": "s2r5c3",
+   "b": "s2r5c4",
+   "kind": "rail"
+  },
+  {
+   "a": "s2r5c4",
+   "b": "s2r6c4",
+   "kind": "road"
+  },
+  {
+   "a": "s2r5c4",
+   "b": "s2r5c5",
+   "kind": "rail"
+  },
+  {
+   "a": "s2r5c5",
+   "b": "s2r6c5",
+   "kind": "road"
+  },
+  {
+   "a": "s2r6c1",
+   "b": "s2r6c2",
+   "kind": "road"
+  },
+  {
+   "a": "s2r6c2",
+   "b": "s2r6c3",
+   "kind": "road"
+  },
+  {
+   "a": "s2r6c3",
+   "b": "s2r6c4",
+   "kind": "road"
+  },
+  {
+   "a": "s2r6c4",
+   "b": "s2r6c5",
+   "kind": "road"
+  },
+  {
+   "a": "s3r1c1",
+   "b": "s3r2c1",
+   "kind": "rail"
+  },
+  {
+   "a": "s3r1c1",
+   "b": "s3r1c2",
+   "kind": "rail"
+  },
+  {
+   "a": "s3r1c2",
+   "b": "s3r2c2",
+   "kind": "road"
+  },
+  {
+   "a": "s3r1c2",
+   "b": "s3r1c3",
+   "kind": "rail"
+  },
+  {
+   "a": "s3r1c3",
+   "b": "s3r2c3",
+   "kind": "road"
+  },
+  {
+   "a": "s3r1c3",
+   "b": "s3r1c4",
+   "kind": "rail"
+  },
+  {
+   "a": "s3r1c4",
+   "b": "s3r2c4",
+   "kind": "road"
+  },
+  {
+   "a": "s3r1c4",
+   "b": "s3r1c5",
+   "kind": "rail"
+  },
+  {
+   "a": "s3r1c5",
+   "b": "s3r2c5",
+   "kind": "rail"
+  },
+  {
+   "a": "s3r2c1",
+   "b": "s3r3c1",
+   "kind": "rail"
+  },
+  {
+   "a": "s3r2c1",
+   "b": "s3r2c2",
+   "kind": "road"
+  },
+  {
+   "a": "s3r2c2",
+   "b": "s3r3c2",
+   "kind": "road"
+  },
+  {
+   "a": "s3r2c2",
+   "b": "s3r2c3",
+   "kind": "road"
+  },
+  {
+   "a": "s3r2c2",
+   "b": "s3r1c1",
+   "kind": "road"
+  },
+  {
+   "a": "s3r2c2",
+   "b": "s3r1c3",
+   "kind": "road"
+  },
+  {
+   "a": "s3r2c2",
+   "b": "s3r3c1",
+   "kind": "road"
+  },
+  {
+   "a": "s3r2c2",
+   "b": "s3r3c3",
+   "kind": "road"
+  },
+  {
+   "a": "s3r2c3",
+   "b": "s3r3c3",
+   "kind": "road"
+  },
+  {
+   "a": "s3r2c3",
+   "b": "s3r2c4",
+   "kind": "road"
+  },
+  {
+   "a": "s3r2c4",
+   "b": "s3r3c4",
+   "kind": "road"
+  },
+  {
+   "a": "s3r2c4",
+   "b": "s3r2c5",
+   "kind": "road"
+  },
+  {
+   "a": "s3r2c4",
+   "b": "s3r1c3",
+   "kind": "road"
+  },
+  {
+   "a": "s3r2c4",
+   "b": "s3r1c5",
+   "kind": "road"
+  },
+  {
+   "a": "s3r2c4",
+   "b": "s3r3c3",
+   "kind": "road"
+  },
+  {
+   "a": "s3r2c4",
+   "b": "s3r3c5",
+   "kind": "road"
+  },
+  {
+   "a": "s3r2c5",
+   "b": "s3r3c5",
+   "kind": "rail"
+  },
+  {
+   "a": "s3r3c1",
+   "b": "s3r4c1",
+   "kind": "rail"
+  },
+  {
+   "a": "s3r3c1",
+   "b": "s3r3c2",
+   "kind": "road"
+  },
+  {
+   "a": "s3r3c2",
+   "b": "s3r4c2",
+   "kind": "road"
+  },
+  {
+   "a": "s3r3c2",
+   "b": "s3r3c3",
+   "kind": "road"
+  },
+  {
+   "a": "s3r3c3",
+   "b": "s3r4c3",
+   "kind": "road"
+  },
+  {
+   "a": "s3r3c3",
+   "b": "s3r3c4",
+   "kind": "road"
+  },
+  {
+   "a": "s3r3c3",
+   "b": "s3r4c2",
+   "kind": "road"
+  },
+  {
+   "a": "s3r3c3",
+   "b": "s3r4c4",
+   "kind": "road"
+  },
+  {
+   "a": "s3r3c4",
+   "b": "s3r4c4",
+   "kind": "road"
+  },
+  {
+   "a": "s3r3c4",
+   "b": "s3r3c5",
+   "kind": "road"
+  },
+  {
+   "a": "s3r3c5",
+   "b": "s3r4c5",
+   "kind": "rail"
+  },
+  {
+   "a": "s3r4c1",
+   "b": "s3r5c1",
+   "kind": "rail"
+  },
+  {
+   "a": "s3r4c1",
+   "b": "s3r4c2",
+   "kind": "road"
+  },
+  {
+   "a": "s3r4c2",
+   "b": "s3r5c2",
+   "kind": "road"
+  },
+  {
+   "a": "s3r4c2",
+   "b": "s3r4c3",
+   "kind": "road"
+  },
+  {
+   "a": "s3r4c2",
+   "b": "s3r3c1",
+   "kind": "road"
+  },
+  {
+   "a": "s3r4c2",
+   "b": "s3r5c1",
+   "kind": "road"
+  },
+  {
+   "a": "s3r4c2",
+   "b": "s3r5c3",
+   "kind": "road"
+  },
+  {
+   "a": "s3r4c3",
+   "b": "s3r5c3",
+   "kind": "road"
+  },
+  {
+   "a": "s3r4c3",
+   "b": "s3r4c4",
+   "kind": "road"
+  },
+  {
+   "a": "s3r4c4",
+   "b": "s3r5c4",
+   "kind": "road"
+  },
+  {
+   "a": "s3r4c4",
+   "b": "s3r4c5",
+   "kind": "road"
+  },
+  {
+   "a": "s3r4c4",
+   "b": "s3r3c5",
+   "kind": "road"
+  },
+  {
+   "a": "s3r4c4",
+   "b": "s3r5c3",
+   "kind": "road"
+  },
+  {
+   "a": "s3r4c4",
+   "b": "s3r5c5",
+   "kind": "road"
+  },
+  {
+   "a": "s3r4c5",
+   "b": "s3r5c5",
+   "kind": "rail"
+  },
+  {
+   "a": "s3r5c1",
+   "b": "s3r6c1",
+   "kind": "road"
+  },
+  {
+   "a": "s3r5c1",
+   "b": "s3r5c2",
+   "kind": "rail"
+  },
+  {
+   "a": "s3r5c2",
+   "b": "s3r6c2",
+   "kind": "road"
+  },
+  {
+   "a": "s3r5c2",
+   "b": "s3r5c3",
+   "kind": "rail"
+  },
+  {
+   "a": "s3r5c3",
+   "b": "s3r6c3",
+   "kind": "road"
+  },
+  {
+   "a": "s3r5c3",
+   "b": "s3r5c4",
+   "kind": "rail"
+  },
+  {
+   "a": "s3r5c4",
+   "b": "s3r6c4",
+   "kind": "road"
+  },
+  {
+   "a": "s3r5c4",
+   "b": "s3r5c5",
+   "kind": "rail"
+  },
+  {
+   "a": "s3r5c5",
+   "b": "s3r6c5",
+   "kind": "road"
+  },
+  {
+   "a": "s3r6c1",
+   "b": "s3r6c2",
+   "kind": "road"
+  },
+  {
+   "a": "s3r6c2",
+   "b": "s3r6c3",
+   "kind": "road"
+  },
+  {
+   "a": "s3r6c3",
+   "b": "s3r6c4",
+   "kind": "road"
+  },
+  {
+   "a": "s3r6c4",
+   "b": "s3r6c5",
+   "kind": "road"
+  },
+  {
+   "a": "x-SW",
+   "b": "x-S",
+   "kind": "rail"
+  },
+  {
+   "a": "x-S",
+   "b": "x-SE",
+   "kind": "rail"
+  },
+  {
+   "a": "x-SE",
+   "b": "x-E",
+   "kind": "rail"
+  },
+  {
+   "a": "x-E",
+   "b": "x-NE",
+   "kind": "rail"
+  },
+  {
+   "a": "x-NE",
+   "b": "x-N",
+   "kind": "rail"
+  },
+  {
+   "a": "x-N",
+   "b": "x-NW",
+   "kind": "rail"
+  },
+  {
+   "a": "x-NW",
+   "b": "x-W",
+   "kind": "rail"
+  },
+  {
+   "a": "x-W",
+   "b": "x-SW",
+   "kind": "rail"
+  },
+  {
+   "a": "x-S",
+   "b": "x-C",
+   "kind": "rail"
+  },
+  {
+   "a": "x-N",
+   "b": "x-C",
+   "kind": "rail"
+  },
+  {
+   "a": "x-W",
+   "b": "x-C",
+   "kind": "rail"
+  },
+  {
+   "a": "x-E",
+   "b": "x-C",
+   "kind": "rail"
+  },
+  {
+   "a": "s0r1c1",
+   "b": "x-SW",
+   "kind": "rail"
+  },
+  {
+   "a": "s0r1c5",
+   "b": "x-SE",
+   "kind": "rail"
+  },
+  {
+   "a": "s1r1c1",
+   "b": "x-NW",
+   "kind": "rail"
+  },
+  {
+   "a": "s1r1c5",
+   "b": "x-SW",
+   "kind": "rail"
+  },
+  {
+   "a": "s2r1c1",
+   "b": "x-NE",
+   "kind": "rail"
+  },
+  {
+   "a": "s2r1c5",
+   "b": "x-NW",
+   "kind": "rail"
+  },
+  {
+   "a": "s3r1c1",
+   "b": "x-SE",
+   "kind": "rail"
+  },
+  {
+   "a": "s3r1c5",
+   "b": "x-NE",
+   "kind": "rail"
+  },
+  {
+   "a": "s0r1c1",
+   "b": "s1r1c5",
+   "kind": "rail"
+  },
+  {
+   "a": "s0r1c5",
+   "b": "s3r1c1",
+   "kind": "rail"
+  },
+  {
+   "a": "s1r1c1",
+   "b": "s2r1c5",
+   "kind": "rail"
+  },
+  {
+   "a": "s2r1c1",
+   "b": "s3r1c5",
+   "kind": "rail"
+  },
+  {
+   "a": "s0r1c3",
+   "b": "x-S",
+   "kind": "rail"
+  },
+  {
+   "a": "s1r1c3",
+   "b": "x-W",
+   "kind": "rail"
+  },
+  {
+   "a": "s2r1c3",
+   "b": "x-N",
+   "kind": "rail"
+  },
+  {
+   "a": "s3r1c3",
+   "b": "x-E",
+   "kind": "rail"
+  }
+ ],
+ "N": 129
+}

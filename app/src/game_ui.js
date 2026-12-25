@@ -324,10 +324,10 @@
       if (!p.alive || p.dead) return;
       var xy = point(p.r, p.c);
       var own = p.seat === 0 || (p.seat === 2 && G.allyPublic);
-      var txt = (own && p.type) ? UNI_NAME[p.type] : '';
+      var txt = (p.type && (own || p.flagRevealed)) ? UNI_NAME[p.type] : '';
       var sel = G.selected && G.selected.r === p.r && G.selected.c === p.c;
       var mk = G.marks[String(p.id)] || '';
-      html += '<div class="gpiece s' + p.seat + (sel ? ' selring' : '') + '" style="left:' + f1(xy.x) + 'px;top:' + f1(xy.y) + 'px">' + esc(txt) + (mk ? '<span class="gmk">' + esc(mk) + '</span>' : '') + '</div>';
+      html += '<div class="gpiece s' + p.seat + (sel ? ' selring' : '') + (p.flagRevealed ? ' flagopen' : '') + '" style="left:' + f1(xy.x) + 'px;top:' + f1(xy.y) + 'px">' + esc(txt) + (mk ? '<span class="gmk">' + esc(mk) + '</span>' : '') + '</div>';
     });
     piecesLayer.innerHTML = html; over.innerHTML = overHtml;
     renderCas(v);
@@ -569,14 +569,24 @@
     gToast('对局开始：你执橙方');
   }
   function applyView(v, customToast) {
-    var prevOver = G.view && G.view.over;
+    var prev = G.view;
+    var prevOver = prev && prev.over;
+    var seenFlags = {};
+    if (prev && prev.flagReveals) prev.flagReveals.forEach(function (f) { seenFlags[String(f.seat)] = true; });
+    var newFlagNames = [];
+    (v.flagReveals || []).forEach(function (f) {
+      var nm = SEAT_NAME[f.seat];
+      if (nm && !seenFlags[String(f.seat)] && newFlagNames.indexOf(nm) < 0) newFlagNames.push(nm);
+    });
+    var flagToast = newFlagNames.length ? (newFlagNames.join('、') + '司令阵亡，军旗位置已亮出！') : '';
     G.view = v; G.selected = null; G.aiError = null;
     if (!v.over) { G.overNotified = false; }
     renderCurrent();
     if (customToast) gToast(customToast);
+    else if (flagToast) gToast(flagToast);
     if (v.over) {
       G.thinking = false; G.aiToken++;
-      if (!prevOver && !customToast) gToast(endText(v));
+      if (!prevOver && !customToast && !flagToast) gToast(endText(v));
       return;
     }
     if (v.turnSeat !== 0 || v.eliminated[0]) maybeStartAi();
@@ -735,15 +745,15 @@
     '2. 工兵规则：本软件采用标准口径，只有工兵能排雷，也只有工兵能在铁路上任意转弯；不启用工兵继承。',
     '3. 进入大本营后能否移动：本软件：任何棋子进入大本营后都不能再移动；大本营内的普通棋子可以被攻击；军旗只能放在大本营。',
     '4. 炸弹能否炸军旗：有规则炸弹可带走军旗，有规则不能。本软件：炸弹撞军旗时炸弹自毁、军旗无损，不算扛旗。',
-    '5. 司令阵亡是否亮旗：为严格防泄露，本软件对局中不主动亮旗，终局点“复盘”后统一显示。',
+    '5. 司令阵亡是否亮旗：本软件采用标准规则，一方司令阵亡后，立即亮出该方军旗位置，全桌可见；只亮军旗，不公开其他暗子。',
     '6. 同盟能否进入本方行营或大本营：本软件：不能；同盟之间不能互相攻击，同盟棋子也不得进入本方行营和大本营。',
     '7. 和棋与超时：连续 120 回合无吃子判和；每步限时 25 秒，累计 5 次超时判负；无任何合法走法判负。'
   ];
   var RULES_SPECIAL = [
-    '1. 暗棋可见性：默认严格暗棋，对局中只显示己方棋子；队友和对手都是空白暗子；即使己方棋子被吃，也不显示吃子方是谁。整局结束后点“复盘”进入复盘页，才展示双方全部棋子。',
+    '1. 暗棋可见性：默认严格暗棋，对局中只显示己方棋子；队友和对手都是空白暗子；即使己方棋子被吃，也不显示吃子方是谁。例外：某一方司令阵亡后，该方军旗位置公开亮出。整局结束后点“复盘”进入复盘页，才展示双方全部棋子。',
     '2. 游戏模式：连横合纵为对座 2v2，上方是队友、左右是对手；乱世争锋为四家各自为战，最后存活者获胜。默认连横合纵。',
     '3. 引擎分配：开局不手选引擎，系统自动把烽火、星火、燎原三个不同引擎随机分给 3 个 AI 座位；玩家和对手卡片显示各座位简要介绍。',
-    '4. AI 信息限制：AI 只能读取自己视角的观察与事件，不能读取全明牌；可从公开走法推断，例如走过铁路拐弯路线的敌子按工兵推断。',
+    '4. AI 信息限制：AI 只能读取自己视角的观察与事件，不能读取全明牌；可从公开走法推断，例如走过铁路拐弯路线的敌子按工兵推断；某方司令阵亡后公开的军旗位置，AI 也同样可见。',
     '5. 手动标记：右键点击棋子弹出标记选框，可选“师、军、司、旅、团、营、连、排、炸、雷、工、旗、?”或清除标记；仅本地显示，不影响走棋；安卓可长按棋子打开标记。',
     '6. 落点提示：合法落点用己方棋子当前颜色的小圆点表示，不带外圈；暗棋棋子背面保持空白。'
   ];

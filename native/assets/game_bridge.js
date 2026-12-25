@@ -57,6 +57,26 @@ function __gameMakeView(g, extra) {
   // 严格暗棋：对局中只显示己方棋子军衔；队友、对手一律空白暗子；终局并点复盘后才全亮。
   var truthKind = {};
   if (revealAll) { try { (g.pieces || []).forEach(function (tp) { truthKind[String(tp.id)] = tp.kind; }); } catch (_) {} }
+  // 司令阵亡亮旗：只公开该方军旗所在格，不公开任何其他暗子。
+  var flagReveals = [];
+  if (!revealAll && obs.flagCells) {
+    Object.keys(obs.flagCells).forEach(function (k) {
+      var side = parseInt(k, 10);
+      if (isNaN(side) || side === 0 || UI_OF_JS[side] === undefined) return;
+      var cellId = obs.flagCells[k];
+      var fp = null;
+      for (var fi = 0; fi < obs.pieces.length; fi++) {
+        var qp = obs.pieces[fi];
+        if (qp.side === side && qp.cell === cellId && qp.alive) { fp = qp; break; }
+      }
+      var frc = maps.rcByCellId[cellId];
+      if (!fp || !frc) return;
+      flagReveals.push({
+        seat: UI_OF_JS[side], r: frc.r, c: frc.c,
+        pieceId: parseInt(String(fp.id).replace(/^p/, ''), 10)
+      });
+    });
+  }
   var pieces = [];
   obs.pieces.forEach(function (p) {
     var rc = maps.rcByCellId[p.cell] || { r: -1, c: -1 };
@@ -65,8 +85,10 @@ function __gameMakeView(g, extra) {
       seat: UI_OF_JS[p.side], r: rc.r, c: rc.c,
       alive: !!p.alive, dead: !p.alive, hasMoved: !!p.hasMoved
     };
-    var kk = revealAll ? truthKind[String(p.id)] : ((p.side === 0 || (p.side === 2 && __GAME && __GAME.allyPublic)) ? p.kind : null);
+    var flagPublic = !!(p.alive && p.side !== 0 && obs.flagCells && obs.flagCells[String(p.side)] === p.cell);
+    var kk = revealAll ? truthKind[String(p.id)] : ((p.side === 0 || (p.side === 2 && __GAME && __GAME.allyPublic)) ? p.kind : (flagPublic ? 'junqi' : null));
     if (kk && TYPE_BY_KIND[kk]) o.type = TYPE_BY_KIND[kk];
+    if (flagPublic) o.flagRevealed = true;
     pieces.push(o);
   });
 
@@ -116,7 +138,7 @@ function __gameMakeView(g, extra) {
     ok: true, phase: g.phase, turnSeat: UI_OF_JS[g.turnSeat], moveNo: g.moveNo,
     eliminated: [!!g.eliminated[0], !!g.eliminated[3], !!g.eliminated[2], !!g.eliminated[1]],
     over: over, draw: draw, winners: winners, reason: (g.result && g.result.reason) || '',
-    pieces: pieces, legal: legal, last: last, log: log, spectator: !!obs.spectator
+    pieces: pieces, flagReveals: flagReveals, legal: legal, last: last, log: log, spectator: !!obs.spectator
   };
   if (extra) Object.keys(extra).forEach(function (k) { out[k] = extra[k]; });
   return out;
@@ -131,7 +153,7 @@ function __gameNew(req) {
   var sw = Object.assign({}, C.defaultSwitches(), {
     revealLevel: 0,
     allyShareIntel: false,
-    flagRevealOnCommanderDeath: false,
+    flagRevealOnCommanderDeath: true,
     engineerInheritance: false
   });
   var fm = (req.mode === 'chaos') ? 'chaos' : 'allies';
@@ -223,7 +245,7 @@ function __gameExport() {
     end: endInfo, warnings: [], extra_line: over ? '单机四国暗棋' : '单机四国暗棋（未终局导出，含完整布阵，仅供排查）', recorder_seat: 0, first_seat: 0,
     four_mode: (__GAME.mode === 'chaos' ? 'chaos' : 'allies'), variations: [], user_tags: [], user_note: '',
     fhDiagnostics: {
-      appVersion: '5.2.5', exportedAt: new Date().toISOString(), finished: over,
+      appVersion: '5.2.6', exportedAt: new Date().toISOString(), finished: over,
       engineMode: __GAME.mode || 'allies', engines: __GAME.engines || null,
       aiTrace: (__GAME.aiTrace || []).slice(-300),
       intelConflicts: __gameCollectIntelConflicts(g)

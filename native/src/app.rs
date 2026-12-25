@@ -344,6 +344,8 @@ struct GamePieceView {
     #[serde(default, rename = "hasMoved")] has_moved: bool,
 }
 #[derive(Clone, Debug, Deserialize, Default)]
+struct GameFlagReveal { #[serde(default)] seat: i32, #[serde(default)] r: i32, #[serde(default)] c: i32, #[serde(default, rename = "pieceId")] piece_id: Option<i64> }
+#[derive(Clone, Debug, Deserialize, Default)]
 struct GameLegal { fr: i32, fc: i32, tr: i32, tc: i32 }
 #[derive(Clone, Debug, Deserialize, Default)]
 struct GameLogRow {
@@ -363,6 +365,7 @@ struct GameView {
     #[serde(default)] winners: Vec<i32>,
     #[serde(default)] reason: String,
     #[serde(default)] pieces: Vec<GamePieceView>,
+    #[serde(default, rename = "flagReveals")] flag_reveals: Vec<GameFlagReveal>,
     #[serde(default)] legal: Vec<GameLegal>,
     #[serde(default)] last: Option<GameLogRow>,
     #[serde(default)] log: Vec<GameLogRow>,
@@ -1202,6 +1205,9 @@ impl ReplayApp {
                 Ok(v) => {
                     let prev_over = self.game.view.as_ref().map(|x| x.over).unwrap_or(false);
                     let newly_over = v.over && !prev_over;
+                    let prev_flags: HashSet<i32> = self.game.view.as_ref().map(|x| x.flag_reveals.iter().map(|f| f.seat).collect()).unwrap_or_default();
+                    let new_flag_names: Vec<String> = v.flag_reveals.iter().filter(|f| !prev_flags.contains(&f.seat) && f.seat >= 0 && f.seat < 4)
+                        .map(|f| SEAT_NAME[f.seat as usize].to_string()).collect();
                     self.game.view = Some(v.clone());
                     self.game.selected = None;
                     self.game.ai_error = None;
@@ -1210,6 +1216,9 @@ impl ReplayApp {
                         self.game.last_started_grid = self.game.setup_grid.clone();
                     }
                     if let Some(lbl) = &v.ai_label { self.toast(format!("{} 已走一步", lbl)); }
+                    if !new_flag_names.is_empty() && tag != "end" {
+                        self.toast(format!("{}司令阵亡，军旗位置已亮出！", new_flag_names.join("、")));
+                    }
                     if tag == "end" { self.toast("已按你的意见结束对局，可点“复盘”查看整局".to_string()); }
                     else if newly_over { self.toast(format!("对局结束：{}", game_result_title(&v))); }
                     else if v.phase == "play" && (v.turn_seat != 0 || v.eliminated[0]) {
@@ -2669,17 +2678,17 @@ impl ReplayApp {
                         "2. 工兵规则：本软件采用标准口径，只有工兵能排雷，也只有工兵能在铁路上任意转弯；不启用工兵继承。",
                         "3. 进入大本营后能否移动：本软件：任何棋子进入大本营后都不能再移动；大本营内的普通棋子可以被攻击；军旗只能放在大本营。",
                         "4. 炸弹能否炸军旗：有规则炸弹可带走军旗，有规则不能。本软件：炸弹撞军旗时炸弹自毁、军旗无损，不算扛旗。",
-                        "5. 司令阵亡是否亮旗：为严格防泄露，本软件对局中不主动亮旗，终局点“复盘”后统一显示。",
+                        "5. 司令阵亡是否亮旗：本软件采用标准规则，一方司令阵亡后，立即亮出该方军旗位置，全桌可见；只亮军旗，不公开其他暗子。",
                         "6. 同盟能否进入本方行营或大本营：本软件：不能；同盟之间不能互相攻击，同盟棋子也不得进入本方行营和大本营。",
                         "7. 和棋与超时：连续 120 回合无吃子判和；每步限时 25 秒，累计 5 次超时判负；无任何合法走法判负。",
                     ] { body(ui, line); }
 
                     section(ui, "三、特殊规则（本软件）");
                     for line in [
-                        "1. 暗棋可见性：默认严格暗棋，对局中只显示己方棋子；队友和对手都是空白暗子；即使己方棋子被吃，也不显示吃子方是谁。整局结束后点“复盘”进入复盘页，才展示双方全部棋子。",
+                        "1. 暗棋可见性：默认严格暗棋，对局中只显示己方棋子；队友和对手都是空白暗子；即使己方棋子被吃，也不显示吃子方是谁。例外：某一方司令阵亡后，该方军旗位置公开亮出。整局结束后点“复盘”进入复盘页，才展示双方全部棋子。",
                         "2. 游戏模式：连横合纵为对座 2v2，上方是队友、左右是对手；乱世争锋为四家各自为战，最后存活者获胜。默认连横合纵。",
                         "3. 引擎分配：开局不手选引擎，系统自动把烽火、星火、燎原三个不同引擎随机分给 3 个 AI 座位；玩家和对手卡片显示各座位简要介绍。",
-                        "4. AI 信息限制：AI 只能读取自己视角的观察与事件，不能读取全明牌；可从公开走法推断，例如走过铁路拐弯路线的敌子按工兵推断。",
+                        "4. AI 信息限制：AI 只能读取自己视角的观察与事件，不能读取全明牌；可从公开走法推断，例如走过铁路拐弯路线的敌子按工兵推断；某方司令阵亡后公开的军旗位置，AI 也同样可见。",
                         "5. 手动标记：右键点击棋子弹出标记选框，可选“师、军、司、旅、团、营、连、排、炸、雷、工、旗、?”或清除标记；仅本地显示，不影响走棋。",
                         "6. 落点提示：合法落点用己方棋子当前颜色的小圆点表示，不带外圈；暗棋棋子背面保持空白。",
                     ] { body(ui, line); }
@@ -3426,6 +3435,9 @@ impl ReplayApp {
             p.rect_filled(r.translate(Vec2::new(0.0, 1.6 * scale)), CornerRadius::same((4.5 * scale).max(2.0) as u8), Color32::from_rgba_unmultiplied(20, 15, 8, 55));
             p.rect_filled(r, CornerRadius::same((4.5 * scale).max(2.0) as u8), base);
             p.rect_stroke(r, CornerRadius::same((4.5 * scale).max(2.0) as u8), Stroke::new(1.0, base.gamma_multiply(0.72)), StrokeKind::Inside);
+            if piece.typ == Some(12) && piece.seat != 0 {
+                p.rect_stroke(r, CornerRadius::same((4.5 * scale).max(2.0) as u8), Stroke::new((2.0 * scale).max(1.2), Color32::from_rgb(255, 224, 138)), StrokeKind::Outside);
+            }
             if scale > 0.7 {
                 p.line_segment([Pos2::new(r.left() + 3.0 * scale, r.top() + 2.0), Pos2::new(r.right() - 3.0 * scale, r.top() + 2.0)], Stroke::new(1.2, Color32::from_rgba_unmultiplied(255, 255, 255, 52)));
             }

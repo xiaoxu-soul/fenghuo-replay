@@ -1,0 +1,3 @@
+[target.x86_64-pc-windows-gnu]
+linker = "/home/user/tools/llvm-mingw-20240619-ucrt-ubuntu-20.04-x86_64/bin/x86_64-w64-mingw32-gcc"
+rustflags = ["-C", "link-arg=/home/user/Doubao/chats/38461298914787586/rust/icon.o", "-L", "native=/home/user/Doubao/chats/38461298914787586/rust/lib-shim"]
