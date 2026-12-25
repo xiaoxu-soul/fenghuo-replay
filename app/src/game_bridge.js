@@ -223,12 +223,29 @@ function __gameExport() {
     end: endInfo, warnings: [], extra_line: over ? '单机四国暗棋' : '单机四国暗棋（未终局导出，含完整布阵，仅供排查）', recorder_seat: 0, first_seat: 0,
     four_mode: (__GAME.mode === 'chaos' ? 'chaos' : 'allies'), variations: [], user_tags: [], user_note: '',
     fhDiagnostics: {
-      appVersion: '5.2.4', exportedAt: new Date().toISOString(), finished: over,
+      appVersion: '5.2.5', exportedAt: new Date().toISOString(), finished: over,
       engineMode: __GAME.mode || 'allies', engines: __GAME.engines || null,
-      aiTrace: (__GAME.aiTrace || []).slice(-300)
+      aiTrace: (__GAME.aiTrace || []).slice(-300),
+      intelConflicts: __gameCollectIntelConflicts(g)
     }
   };
   return JSON.stringify(out);
+}
+
+function __gameCollectIntelConflicts(g) {
+  var all = [], seen = {};
+  for (var seat = 0; seat < 4; seat++) {
+    try {
+      var it = __gameBuildIntel(g, seat);
+      (it.conflicts || []).forEach(function (c) {
+        var key = String(c.pieceId) + '|' + c.type;
+        if (seen[key]) return;
+        seen[key] = 1;
+        all.push(Object.assign({ seat: UI_OF_JS[seat] }, c));
+      });
+    } catch (_) {}
+  }
+  return all;
 }
 
 function __gameApplyMove(fromCell, toCell) {
@@ -304,8 +321,10 @@ function __gameBuildIntel(g, seat) {
   var intel = {
     rankGt: {}, railEngineer: {}, mineEngineer: {},
     highProof: {}, highDead: {}, exactHighDead: {},
-    highDeadCount: {}, highExhausted: {}, memory: {}
+    highDeadCount: {}, highExhausted: {}, memory: {},
+    conflicts: []
   };
+  var railEvidence = {}, winEvidence = {};
   var sideById = {};
   (g.pieces || []).forEach(function (p) {
     if (p && p.id != null) sideById[p.id] = p.side;
@@ -315,10 +334,12 @@ function __gameBuildIntel(g, seat) {
     var p = g.pieceById && g.pieceById[id];
     return p ? p.side : null;
   }
-  function addWinRank(id, defeatedRank) {
+  function addWinRank(id, defeatedRank, evidence) {
     if (id == null || defeatedRank < 32) return;
     intel.rankGt[id] = Math.max(intel.rankGt[id] || 0, defeatedRank);
     if (defeatedRank >= 38) intel.highProof[id] = true;
+    var prev = winEvidence[id];
+    if (!prev || defeatedRank >= (prev.defeatedRank || 0)) winEvidence[id] = evidence || null;
   }
   function markDead(id, kind) {
     if (id == null) return;
@@ -331,6 +352,7 @@ function __gameBuildIntel(g, seat) {
       if (!mv || mv.pieceId == null || !mv.from || !mv.to) return;
       if (__gameMoveNeedsRailTurn(g.board, mv.from, mv.to)) {
         intel.railEngineer[mv.pieceId] = true;
+        if (!railEvidence[mv.pieceId]) railEvidence[mv.pieceId] = { moveNo: mv.moveNo || null, from: mv.from, to: mv.to };
       }
     });
   } catch (_) {}
@@ -352,13 +374,42 @@ function __gameBuildIntel(g, seat) {
 
       // 只有常规大小战胜负才构成军衔下界；挖雷、撞雷、碰旗等特殊死亡不能反推大小。
       if (!atkDies && defDies && result === 'win') {
-        addWinRank(ev.atkId, __gameKindRank(ev.defKind));
+        var dr = __gameKindRank(ev.defKind);
+        addWinRank(ev.atkId, dr, { moveNo: ev.moveNo || null, wonAgainst: ev.defKind || null, wonAgainstRank: dr, result: result });
       }
       if (atkDies && !defDies && result === 'lose') {
-        addWinRank(ev.defId, __gameKindRank(ev.atkKind));
+        var ar = __gameKindRank(ev.atkKind);
+        addWinRank(ev.defId, ar, { moveNo: ev.moveNo || null, wonAgainst: ev.atkKind || null, wonAgainstRank: ar, result: result });
       }
     });
   } catch (_) {}
+
+  // 证据一致性断言：铁路拐弯/成功排雷都只能是工兵（rank 32），
+  // 而“战胜排长及以上”要求攻击子严格更大；同一枚子同时命中两者只可能是
+  // 软件把普通走法误判成铁路拐弯或走法数据错误，属于软件 bug，不是引擎问题。
+  // 冲突时不把工兵标签交给引擎（避免重演司令被当工兵送掉），保留 rankGt 供诊断。
+  var conflictSeen = {};
+  function flagConflict(id) {
+    if (id == null || conflictSeen[id]) return;
+    var gt = intel.rankGt[id] || 0;
+    if (!gt) return;
+    var byRail = !!intel.railEngineer[id], byMine = !!intel.mineEngineer[id];
+    if (!byRail && !byMine) return;
+    conflictSeen[id] = true;
+    intel.conflicts.push({
+      pieceId: id,
+      type: byRail ? 'railEngineer_rankGt' : 'mineEngineer_rankGt',
+      railEngineer: byRail, mineEngineer: byMine,
+      rankGt: gt,
+      memoryMinRank: gt + 1,
+      railMove: byRail ? (railEvidence[id] || null) : null,
+      winEvent: winEvidence[id] || null
+    });
+    if (byRail) delete intel.railEngineer[id];
+    if (byMine) delete intel.mineEngineer[id];
+  }
+  Object.keys(intel.railEngineer).forEach(flagConflict);
+  Object.keys(intel.mineEngineer).forEach(flagConflict);
 
   var counted = {};
   function countDead(id) {
@@ -551,7 +602,8 @@ function __gameFinishAi(cur) {
       from: pick.from, to: pick.to,
       pickedCapture: !!(pickedLegal && pickedLegal.capture),
       pickedTargetId: pickedLegal && pickedLegal.capture ? pickedLegal.capture.id : null,
-      engineerCaptureOptions: engineerOptions
+      engineerCaptureOptions: engineerOptions,
+      intelConflicts: (traceIntel.conflicts || []).slice()
     });
     if (__GAME.aiTrace.length > 300) __GAME.aiTrace.splice(0, __GAME.aiTrace.length - 300);
   } catch (_) {}
