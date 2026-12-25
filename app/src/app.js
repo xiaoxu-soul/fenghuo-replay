@@ -1250,8 +1250,8 @@
   }
   function startImportFiles(fileList) {
     var all = Array.prototype.slice.call(fileList || []);
-    var files = all.filter(function (f) { return /\.(jqh|jgs)$/i.test(f.name || ''); });
-    if (!files.length) { toast('请选择 .jqh（联众）或 .jgs（QQ）格式的棋谱文件'); return; }
+    var files = all.filter(function (f) { return /\.(jqh|jgs|json)$/i.test(f.name || ''); });
+    if (!files.length) { toast('请选择 .jqh、.jgs 或烽火导出的 .json 棋谱文件'); return; }
     openLibrary();
     resetImport(files.length, true);
     $('libProgress').style.display = '';
@@ -1788,6 +1788,14 @@
     out.forEach(function (capId, k) { res.push({ r: Math.floor(k / 17), c: k % 17, capId: capId }); });
     return res;
   }
+  function aliveMineCount(st, seat) {
+    var n = 0;
+    for (var i = 0; i < st.pieces.length; i++) {
+      var p = st.pieces[i];
+      if (p && p.alive && !p.dead && p.seat === seat && p.type === 11) n++;
+    }
+    return n;
+  }
   function battleOutcome(srcType, tgtType, tgtSeat) {
     if (tgtType === null || tgtType === undefined) return { code: 0, def: null };
     if (tgtType === 12) return { code: 6, def: { seat: tgtSeat, type: 12 } };
@@ -1877,7 +1885,8 @@
           var bo = battleOutcome(lv.p.type, tp.type, tp.seat);
           var wins = bo.code === 1 || bo.code === 4 || bo.code === 6 || (bo.code === 3 && lv.p.type === 10);
           if (!wins) continue;
-          if (tp.type === 12) { if (!flagMove) flagMove = { p: lv.p, seat: tp.seat }; }
+          // 地雷未清完时，真实规则不允许扛旗；不能把碰旗/无效路线当成“本可扛旗”。
+          if (tp.type === 12 && aliveMineCount(before, tp.seat) === 0) { if (!flagMove) flagMove = { p: lv.p, seat: tp.seat }; }
           else if (tp.type >= 1 && tp.type <= 3) {
             if (!bestBig || tp.type < bestBig.type) bestBig = { p: lv.p, seat: tp.seat, type: tp.type };
           }
@@ -3133,11 +3142,11 @@
         fb.onclick = function () { try { window.AndroidBridge.importFolder(); } catch (e) { toast('无法打开文件夹选择器'); } };
       }
       var fi = $('fileInput');
-      if (fi) fi.setAttribute('accept', '.jqh,.jgs,.zip,.JQH,.JGS,.ZIP');
-      if ($('btnOpen')) $('btnOpen').title = '选择 .jqh / .jgs 棋谱，或直接选择 ZIP 压缩包自动解压导入（可多选）';
+      if (fi) fi.setAttribute('accept', '.jqh,.jgs,.json,.zip,.JQH,.JGS,.JSON,.ZIP');
+      if ($('btnOpen')) $('btnOpen').title = '选择 .jqh / .jgs / .json 棋谱，或直接选择 ZIP 压缩包自动解压导入（可多选）';
       if ($('libImport')) $('libImport').title = '选择棋谱文件或 ZIP 压缩包（可多选）';
       var emptyD = document.querySelector('.lib-empty-d');
-      if (emptyD) emptyD.innerHTML = '点击「＋ 导入」选择 .jqh / .jgs 棋谱或 ZIP 压缩包；<br>安卓版也可以点「导入文件夹」整包导入，ZIP 会自动解压识别。';
+      if (emptyD) emptyD.innerHTML = '点击「＋ 导入」选择 .jqh / .jgs / .json 棋谱或 ZIP 压缩包；<br>安卓版也可以点「导入文件夹」整包导入，ZIP 会自动解压识别。';
     }
   }
 
@@ -3178,6 +3187,23 @@
   }
 
   // ---------------- 启动 ----------------
+  // 供“下棋功能页”在终局后把导出的棋谱直接载入复盘页（不跳页，同一 HTML 内切换覆盖层）
+  window.__fhReplayImport = function (g) {
+    try {
+      closeLibrary();
+      addGame(g);
+      var n = (g && g.moves) ? g.moves.length : 0;
+      if (S.game && n > 0) setStep(n, false);
+      refreshGameSelect();
+      toast('已载入对局棋谱，共 ' + n + ' 手');
+      return true;
+    } catch (e) {
+      console.error(e);
+      toast('棋谱载入失败：' + (e && e.message ? e.message : e));
+      return false;
+    }
+  };
+
   document.addEventListener('DOMContentLoaded', function () {
     initCasBoxes();
     initPanelState();

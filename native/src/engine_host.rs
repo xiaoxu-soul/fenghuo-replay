@@ -1,4 +1,4 @@
-use crate::model::{Game, State};
+use crate::model::{Game, InitPiece, Move, State};
 use serde::{Deserialize, Serialize};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
@@ -10,6 +10,10 @@ pub struct EngineRequest {
     pub four_mode: String,
     pub move_no: usize,
     pub state: State,
+    /// 原始布阵与截至当前局面的全部历史走法：引擎桥据此按真实揭示规则重建各座位知识，
+    /// 绝不再把全盘棋子军衔一次性塞给 AI。
+    pub init: Vec<InitPiece>,
+    pub history: Vec<Move>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -133,9 +137,9 @@ impl EngineHost {
         });
         EngineHost { tx, rx, next_id: 1 }
     }
-    pub fn submit(&mut self, state: &State, seat: i32, engine: &str, four_mode: &str, move_no: usize) -> u64 {
+    pub fn submit(&mut self, state: &State, seat: i32, engine: &str, four_mode: &str, move_no: usize, init: &[InitPiece], history: &[Move]) -> u64 {
         let id = self.next_id; self.next_id += 1;
-        let req = EngineRequest { engine: engine.into(), seat, four_mode: four_mode.into(), move_no, state: state.clone() };
+        let req = EngineRequest { engine: engine.into(), seat, four_mode: four_mode.into(), move_no, state: state.clone(), init: init.to_vec(), history: history.to_vec() };
         let _ = self.tx.send((id, req));
         id
     }
@@ -145,6 +149,8 @@ impl EngineHost {
 /// 供 --selftest 直接调用（同步包装）
 pub fn selftest_engines(game: &Game, step: usize, seat: i32, four_mode: &str) -> Vec<(String, Result<(MovePair, String), String>)> {
     let state = crate::model::compute_state(game, step);
+    let init = game.init.clone();
+    let history: Vec<Move> = game.moves[..step.min(game.moves.len())].to_vec();
     let four_mode = four_mode.to_string();
     let engines = ["fenghuo", "xinghuo", "liaoyuan", "council"];
     let (tx, rx) = mpsc::channel::<(String, Result<(MovePair, String), String>)>();
@@ -153,7 +159,7 @@ pub fn selftest_engines(game: &Game, step: usize, seat: i32, four_mode: &str) ->
             Err(e) => { for en in engines { let _ = tx.send((en.to_string(), Err(e.clone()))); } }
             Ok((_rt, ctx)) => {
                 for en in engines {
-                    let req = EngineRequest { engine: en.into(), seat, four_mode: four_mode.clone(), move_no: step, state: state.clone() };
+                    let req = EngineRequest { engine: en.into(), seat, four_mode: four_mode.clone(), move_no: step, state: state.clone(), init: init.clone(), history: history.clone() };
                     let r = run_bridge(&ctx, &req);
                     let _ = tx.send((en.to_string(), r));
                 }

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">烽火复盘</string>
-    <color name="ic_launcher_background">#131A2C</color>
+    <color name="ic_launcher_background">#FFFFFF</color>
     <color name="app_background">#F3F1EC</color>
 </resources>

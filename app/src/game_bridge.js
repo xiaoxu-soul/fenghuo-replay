@@ -1,0 +1,642 @@
+/* 烽火复盘原生版 · 单机四国对局桥（QuickJS 内运行真实 JQ.Game，AI 只读取 observe/eventsSince） */
+var __GAME = null;        // { g: JQ.Game.Game, cellByRC:{}, rcByCellId:{} }
+var __GAME_AI = null;     // 异步星火/三军会商状态
+var F_SEAT = [0, 3, 2, 1];   // 界面座位(0下/1右/2上/3左) -> 引擎座位
+var UI_OF_JS = [0, 3, 2, 1]; // 反向映射（该映射恰好自反）
+var KIND_BY_TYPE = ['', 'siling', 'junzhang', 'shizhang', 'lvzhang', 'tuanzhang', 'yingzhang', 'lianzhang', 'paizhang', 'gongbing', 'zhadan', 'dilei', 'junqi'];
+var TYPE_BY_KIND = { siling: 1, junzhang: 2, shizhang: 3, lvzhang: 4, tuanzhang: 5, yingzhang: 6, lianzhang: 7, paizhang: 8, gongbing: 9, zhadan: 10, dilei: 11, junqi: 12 };
+
+function __gameRng(seed) {
+  var s = (seed >>> 0) || 123456789;
+  return function () { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+}
+
+function __gameMaps(g) {
+  var cellByRC = {}, rcByCellId = {};
+  for (var i = 0; i < g.board.cells.length; i++) {
+    var c = g.board.cells[i], r = c.y - 1, cc = c.x - 1;
+    cellByRC[r * 17 + cc] = c.id;
+    rcByCellId[c.id] = { r: r, c: cc };
+  }
+  return { cellByRC: cellByRC, rcByCellId: rcByCellId };
+}
+
+function __gameBattleCode(b) {
+  if (!b) return 0;
+  if (b.result === 'flag') return 6;
+  if (b.result === 'digMine') return 4;
+  if (b.result === 'hitMine') return 5;
+  if (b.result === 'mutual') return 3;
+  if (b.result === 'win') return 1;
+  if (b.result === 'lose' || b.result === 'flagDeny' || b.result === 'bombSelfOnFlag') return 2;
+  if (b.atkDies && b.defDies) return 3;
+  if (b.atkDies) return 2;
+  if (b.defDies) return 1;
+  return 0;
+}
+
+function __gameVisibleKinds(ev, observerJs, kn) {
+  var b = ev.battle;
+  if (!b) return { atk: 0, def: 0 };
+  // 严格暗棋：对局中只公开己方（座位 0）军衔；队友和对手都不揭示，终局复盘才全亮。
+  var atkKnown = (b.atkSide === observerJs);
+  var defKnown = (b.defSide === observerJs);
+  return {
+    atk: atkKnown ? (TYPE_BY_KIND[b.atkKind] || 0) : 0,
+    def: defKnown ? (TYPE_BY_KIND[b.defKind] || 0) : 0
+  };
+}
+
+/* 界面视角（人类座位 0）：只从 observe(0) 与观察者知识库构造，绝不输出未揭示的敌方军衔 */
+function __gameMakeView(g, extra) {
+  var maps = __GAME ? __GAME.maps : __gameMaps(g);
+  var obs = g.observe(0);
+  var kn = g.knowledge[0] || { known: {}, flagCells: {} };
+  var overNow = (g.phase === 'over') || !!(g.result && g.result.over);
+  var revealAll = !!(__GAME && __GAME.revealAll && overNow);
+  // 严格暗棋：对局中只显示己方棋子军衔；队友、对手一律空白暗子；终局并点复盘后才全亮。
+  var truthKind = {};
+  if (revealAll) { try { (g.pieces || []).forEach(function (tp) { truthKind[String(tp.id)] = tp.kind; }); } catch (_) {} }
+  var pieces = [];
+  obs.pieces.forEach(function (p) {
+    var rc = maps.rcByCellId[p.cell] || { r: -1, c: -1 };
+    var o = {
+      id: parseInt(String(p.id).replace(/^p/, ''), 10),
+      seat: UI_OF_JS[p.side], r: rc.r, c: rc.c,
+      alive: !!p.alive, dead: !p.alive, hasMoved: !!p.hasMoved
+    };
+    var kk = revealAll ? truthKind[String(p.id)] : ((p.side === 0 || (p.side === 2 && __GAME && __GAME.allyPublic)) ? p.kind : null);
+    if (kk && TYPE_BY_KIND[kk]) o.type = TYPE_BY_KIND[kk];
+    pieces.push(o);
+  });
+
+  var last = null, log = [];
+  for (var i = 0; i < g.history.length; i++) {
+    var ev = g.history[i];
+    if (!ev || ev.type !== 'move') continue;
+    var fr = maps.rcByCellId[ev.from] || { r: -1, c: -1 };
+    var to = maps.rcByCellId[ev.to] || { r: -1, c: -1 };
+    var vk = __gameVisibleKinds(ev, 0, kn);
+    if (revealAll && ev.battle) { vk = { atk: TYPE_BY_KIND[ev.battle.atkKind] || 0, def: TYPE_BY_KIND[ev.battle.defKind] || 0 }; }
+    if (!ev.battle && ev.seat === 0 && ev.pieceId) {
+      // 己方普通走子显示真实军衔；队友/敌方普通走子保持未知
+      try {
+        var tp = (g.pieces || []).find(function (q) { return String(q.id) === String(ev.pieceId); });
+        if (tp) vk.atk = TYPE_BY_KIND[tp.kind] || 0;
+      } catch (_) {}
+    }
+    var code = __gameBattleCode(ev.battle);
+    var row = {
+      no: ev.moveNo || (i + 1), seat: UI_OF_JS[ev.seat],
+      fy: fr.r, fx: fr.c, ty: to.r, tx: to.c, code: code,
+      atk: vk.atk, def: vk.def
+    };
+    if (ev.battle) row.defSeat = UI_OF_JS[ev.battle.defSide];
+    log.push(row);
+    last = row;
+  }
+
+  var legal = [];
+  if (g.phase === 'play' && g.turnSeat === 0 && !g.eliminated[0]) {
+    var ms = [];
+    try { ms = JQ.Rules.allMoves(g, 0) || []; } catch (_) { ms = []; }
+    ms.forEach(function (m) {
+      var a = maps.rcByCellId[m.from], b = maps.rcByCellId[m.to];
+      if (a && b) legal.push({ fr: a.r, fc: a.c, tr: b.r, tc: b.c });
+    });
+  }
+
+  var over = (g.phase === 'over') || !!(g.result && g.result.over);
+  var draw = false, winners = [];
+  if (over && g.result) {
+    if (g.result.winners === 'draw' || !g.result.winners) draw = true;
+    else winners = g.result.winners.map(function (s) { return UI_OF_JS[s]; });
+  }
+  var out = {
+    ok: true, phase: g.phase, turnSeat: UI_OF_JS[g.turnSeat], moveNo: g.moveNo,
+    eliminated: [!!g.eliminated[0], !!g.eliminated[3], !!g.eliminated[2], !!g.eliminated[1]],
+    over: over, draw: draw, winners: winners, reason: (g.result && g.result.reason) || '',
+    pieces: pieces, legal: legal, last: last, log: log, spectator: !!obs.spectator
+  };
+  if (extra) Object.keys(extra).forEach(function (k) { out[k] = extra[k]; });
+  return out;
+}
+
+function __gameError(e) {
+  return JSON.stringify({ ok: false, error: String(e && e.stack ? e.stack : e) });
+}
+
+function __gameNew(req) {
+  var C = JQ.C, Rules = JQ.Rules, Game = JQ.Game.Game;
+  var sw = Object.assign({}, C.defaultSwitches(), {
+    revealLevel: 0,
+    allyShareIntel: false,
+    flagRevealOnCommanderDeath: false,
+    engineerInheritance: false
+  });
+  var fm = (req.mode === 'chaos') ? 'chaos' : 'allies';
+  var g = new Game({ mode: C.MODE.PVE4, fourMode: fm, sw: sw });
+  var rng = __gameRng(req.seed || Date.now());
+  var humanSetup = req.setup || {};
+  var errs = g.setSetup(0, humanSetup);
+  if (errs && errs.length) throw new Error('我方布阵不合法：' + errs.join('；'));
+  for (var ui = 1; ui < 4; ui++) {
+    var js = F_SEAT[ui], st = null;
+    try { st = JQ.AISetups.pickFor(js, g.board, sw, rng); } catch (_) { st = null; }
+    if (!st) st = Rules.randomSetup(g.board, js, sw, rng);
+    var e2 = g.setSetup(js, st);
+    if (e2 && e2.length) {
+      st = Rules.randomSetup(g.board, js, sw, rng);
+      g.setSetup(js, st);
+    }
+  }
+  if (!g.startIfReady()) throw new Error('四国开局初始化失败');
+  var maps = __gameMaps(g);
+  var initPieces = (g.pieces || []).map(function (p) {
+    var rc = maps.rcByCellId[p.cell] || { r: -1, c: -1 };
+    return { id: String(p.id), side: UI_OF_JS[p.side], kind: p.kind, typ: TYPE_BY_KIND[p.kind] || 0, r: rc.r, c: rc.c };
+  });
+  __GAME = { g: g, maps: maps, revealAll: false, mode: fm, engines: req.engines || null, allyPublic: !!req.allyPublic, initPieces: initPieces, aiTrace: [] };
+  var ex = { engine: req.engine || 'xinghuo', mode: fm };
+  if (req.engines) ex.engines = req.engines;
+  return JSON.stringify(__gameMakeView(g, ex));
+}
+
+/* 对局结束后导出为复盘页可直接载入的 Game 结构 */
+function __gameExport() {
+  var g = __GAME.g, maps = __GAME.maps;
+  var initPieces = __GAME.initPieces || [];
+  var info = {};
+  initPieces.forEach(function (p, i) { info[String(p.id)] = { idx: i, seat: p.side, typ: p.typ || 1 }; });
+  var init = [], posts = [[]];
+  initPieces.forEach(function (p, i) { init.push({ id: i, seat: p.side, typ: p.typ || 1, r: p.r, c: p.c }); });
+  var moves = [], lastFlag = -1, flagSeat = null;
+  var hist = g.history || [];
+  for (var hi = 0; hi < hist.length; hi++) {
+    var ev = hist[hi];
+    if (!ev || ev.type !== 'move') continue;
+    var fr = maps.rcByCellId[ev.from] || { r: -1, c: -1 };
+    var to = maps.rcByCellId[ev.to] || { r: -1, c: -1 };
+    var ai = info[String(ev.pieceId)] || { seat: UI_OF_JS[ev.seat], typ: 1 };
+    var def = null;
+    if (ev.battle) {
+      def = { seat: UI_OF_JS[ev.battle.defSide], typ: TYPE_BY_KIND[ev.battle.defKind] || 11 };
+      if (ev.battle.defSide !== undefined && ev.battle.defSide !== null) {
+        var ds = UI_OF_JS[ev.battle.defSide];
+        if (ds !== undefined) def.seat = ds;
+      }
+    }
+    var code = __gameBattleCode(ev.battle);
+    var m = { rec: hi, seat: ai.seat, type: ai.typ, fy: fr.r, fx: fr.c, ty: to.r, tx: to.c, code: code, def: def, var: false };
+    moves.push(m);
+    posts.push([]);
+    if (code === 6) { lastFlag = moves.length - 1; flagSeat = def ? def.seat : null; }
+  }
+  var over = (g.phase === 'over') || !!(g.result && g.result.over);
+  var draw = false, winners = [], reason = '';
+  if (over && g.result) {
+    reason = g.result.reason || '';
+    if (g.result.winners === 'draw' || !g.result.winners) draw = true;
+    else winners = g.result.winners.map(function (s) { return UI_OF_JS[s]; }).filter(function (s) { return s !== undefined; }).sort();
+  }
+  if (over && flagSeat !== null && lastFlag >= 0) {
+    posts[moves.length].push({ typ: 'dead', seat: flagSeat, rec: lastFlag, sub: null });
+  }
+  var kind = draw ? 'draw' : (lastFlag >= 0 ? 'flag' : (over ? 'normal' : 'partial'));
+  var winnerSeat = (lastFlag >= 0 && moves[lastFlag]) ? moves[lastFlag].seat : (winners.length ? winners[0] : null);
+  var endInfo = {
+    kind: kind, winners: draw ? null : winners, winner_seat: winnerSeat, flag_seat: flagSeat,
+    at: lastFlag >= 0 ? lastFlag : Math.max(0, moves.length - 1),
+    reason: reason || (draw ? '和棋' : (over ? '对局结束' : '对局进行中')), quit_seat: null, sub: null
+  };
+  var now = new Date();
+  var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+  var title = '我的对局 ' + now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes());
+  var enames = { player: '玩家（你）', fenghuo: '烽火', xinghuo: '星火', liaoyuan: '燎原' };
+  var eng = __GAME.engines || {};
+  var players = [0, 1, 2, 3].map(function (s) {
+    return { seat: s, name: s === 0 ? '玩家（你）' : (enames[eng[String(s)]] || ('电脑' + s)), qq: 0, recorder: s === 0, first: s === 0 };
+  });
+  var out = {
+    key: '', filename: '我的对局', title: title, format: 'jgs', format_label: over ? '单机对局' : '单机对局·未终局诊断', date: '', note: '',
+    players: players, record_total: moves.length, move_total: moves.length, init: init, moves: moves, posts: posts,
+    end: endInfo, warnings: [], extra_line: over ? '单机四国暗棋' : '单机四国暗棋（未终局导出，含完整布阵，仅供排查）', recorder_seat: 0, first_seat: 0,
+    four_mode: (__GAME.mode === 'chaos' ? 'chaos' : 'allies'), variations: [], user_tags: [], user_note: '',
+    fhDiagnostics: {
+      appVersion: '5.2.4', exportedAt: new Date().toISOString(), finished: over,
+      engineMode: __GAME.mode || 'allies', engines: __GAME.engines || null,
+      aiTrace: (__GAME.aiTrace || []).slice(-300)
+    }
+  };
+  return JSON.stringify(out);
+}
+
+function __gameApplyMove(fromCell, toCell) {
+  var g = __GAME.g;
+  if (g.phase !== 'play') throw new Error('对局已结束');
+  g.applyMove(fromCell, toCell);
+}
+
+function __gameDoMove(req) {
+  var g = __GAME.g;
+  if (g.turnSeat !== 0) throw new Error('还没有轮到你');
+  var maps = __GAME.maps;
+  var from = maps.cellByRC[req.from.r * 17 + req.from.c];
+  var to = maps.cellByRC[req.to.r * 17 + req.to.c];
+  if (!from || !to) throw new Error('坐标无效');
+  __gameApplyMove(from, to);
+  return JSON.stringify(__gameMakeView(g));
+}
+
+
+/* 走法推断：沿铁路必须拐弯才能到达的走法，按规则只有工兵能走 → AI 可合法推断该子为工兵。 */
+function __gameMoveNeedsRailTurn(board, fromId, toId) {
+  var fi = board.idx[fromId], ti = board.idx[toId];
+  if (fi === undefined || ti === undefined || fi === ti) return false;
+  var adj = board.adj[fi] || [];
+  for (var a = 0; a < adj.length; a++) {
+    var ae = adj[a];
+    var an = (ae && typeof ae === 'object') ? ae.to : ae;
+    if (an === ti) return false;
+  }
+  var stack = [{ cur: fi, prev: -1 }], seen = {};
+  while (stack.length) {
+    var st = stack.pop(); var cur = st.cur, prev = st.prev;
+    var key = prev + '>' + cur; if (seen[key]) continue; seen[key] = 1;
+    var rn = board.railAdj[cur] || [];
+    for (var k = 0; k < rn.length; k++) {
+      var nb = rn[k]; if (nb === prev) continue;
+      if (prev >= 0) {
+        var tm = board.turns && board.turns[cur];
+        var cls = 'str';
+        if (tm) {
+          var tv = tm.get(prev + ',' + nb);
+          cls = (tv === undefined) ? 'rt' : tv;
+        }
+        if (cls === 'rt') continue;
+      }
+      if (nb === ti) return false;
+      stack.push({ cur: nb, prev: cur });
+    }
+  }
+  return true;
+}
+function __gameKindRank(k) {
+  if (!k) return 0;
+  if (typeof k === 'number') return [0, 40, 39, 38, 37, 36, 35, 34, 33, 32, 31, 30, 29][k] || 0;
+  var C = JQ.C;
+  if (C && C.PIECE_MAP && C.PIECE_MAP[k] && C.PIECE_MAP[k].rank) return C.PIECE_MAP[k].rank;
+  return 0;
+}
+
+function __gameIsHighKind(k) {
+  return __gameKindRank(k) >= 39; // 司令40、军长39
+}
+
+/*
+ * 严格暗棋证据链：只生成候选范围/行为约束，不回填真实 kind。
+ * 1. 吃掉已知子后存活：攻击子严格大于被吃子。
+ * 2. 铁路转弯只能是工兵；当前关闭工兵继承后，成功排雷也只能是工兵。
+ * 3. 两枚高于师长的子都先有战胜师长及以上的证据、之后再确认死亡，
+ *    才把该方剩余常规子最高范围压到师长；未知身份被炸死不计数。
+ */
+function __gameBuildIntel(g, seat) {
+  var intel = {
+    rankGt: {}, railEngineer: {}, mineEngineer: {},
+    highProof: {}, highDead: {}, exactHighDead: {},
+    highDeadCount: {}, highExhausted: {}, memory: {}
+  };
+  var sideById = {};
+  (g.pieces || []).forEach(function (p) {
+    if (p && p.id != null) sideById[p.id] = p.side;
+  });
+  function pieceSide(id) {
+    if (sideById[id] != null) return sideById[id];
+    var p = g.pieceById && g.pieceById[id];
+    return p ? p.side : null;
+  }
+  function addWinRank(id, defeatedRank) {
+    if (id == null || defeatedRank < 32) return;
+    intel.rankGt[id] = Math.max(intel.rankGt[id] || 0, defeatedRank);
+    if (defeatedRank >= 38) intel.highProof[id] = true;
+  }
+  function markDead(id, kind) {
+    if (id == null) return;
+    if (intel.highProof[id]) intel.highDead[id] = true;
+    if (__gameIsHighKind(kind)) intel.exactHighDead[id] = true;
+  }
+
+  try {
+    (g.history || []).forEach(function (mv) {
+      if (!mv || mv.pieceId == null || !mv.from || !mv.to) return;
+      if (__gameMoveNeedsRailTurn(g.board, mv.from, mv.to)) {
+        intel.railEngineer[mv.pieceId] = true;
+      }
+    });
+  } catch (_) {}
+
+  try {
+    var events = (g.eventsSince ? g.eventsSince(seat, 0) : []) || [];
+    events.forEach(function (ev) {
+      // 引擎 eventsSince() 直接返回战斗字段（无 kind 包装）；测试/旧记录可能带 kind:'battle'。
+      if (!ev || (!ev.atkId && !ev.defId)) return;
+      if (ev.kind && ev.kind !== 'battle') return;
+      var atkDies = !!ev.atkDies, defDies = !!ev.defDies;
+      var result = ev.result || '';
+
+      if ((result === 'digMine' || result === 'mine') && ev.atkId != null && !atkDies) {
+        intel.mineEngineer[ev.atkId] = true;
+      }
+      if (atkDies) markDead(ev.atkId, ev.atkKind);
+      if (defDies) markDead(ev.defId, ev.defKind);
+
+      // 只有常规大小战胜负才构成军衔下界；挖雷、撞雷、碰旗等特殊死亡不能反推大小。
+      if (!atkDies && defDies && result === 'win') {
+        addWinRank(ev.atkId, __gameKindRank(ev.defKind));
+      }
+      if (atkDies && !defDies && result === 'lose') {
+        addWinRank(ev.defId, __gameKindRank(ev.atkKind));
+      }
+    });
+  } catch (_) {}
+
+  var counted = {};
+  function countDead(id) {
+    if (id == null || counted[id]) return;
+    counted[id] = true;
+    var s = pieceSide(id);
+    if (s == null || s === seat) return;
+    intel.highDeadCount[s] = (intel.highDeadCount[s] || 0) + 1;
+    if (intel.highDeadCount[s] >= 2) intel.highExhausted[s] = true;
+  }
+  Object.keys(intel.highDead).forEach(countDead);
+  Object.keys(intel.exactHighDead).forEach(countDead);
+  return intel;
+}
+
+function __gameApplyIntel(g, o, seat, intel) {
+  o.__intel = intel;
+  (o.pieces || []).forEach(function (p) {
+    if (!p || p.side === seat || p.kind || !p.alive) return;
+    var inf = {};
+    var gt = intel.rankGt[p.id];
+    if (gt) inf.rankGt = gt;
+    if (intel.railEngineer[p.id]) inf.railEngineer = true;
+    if (intel.mineEngineer[p.id] && (!g.sw || g.sw.engineerInheritance === false)) inf.mineEngineer = true;
+    if (intel.highExhausted[p.side]) inf.highExhausted = true;
+    if (Object.keys(inf).length) p.inf = inf;
+
+    var rb = { minRank: 0, maxRank: 99 };
+    if (gt) rb.minRank = gt + 1;
+    if (inf.railEngineer || inf.mineEngineer) { rb.minRank = 32; rb.maxRank = 32; }
+    if (intel.highExhausted[p.side]) rb.maxRank = Math.min(rb.maxRank, 38);
+    if (rb.minRank || rb.maxRank !== 99) intel.memory[p.id] = rb;
+  });
+}
+
+/* 诊断用：列出当前方可合法吃掉“已有工兵行为证据”的目标。
+   这里只记录和给出保守候选，不在缺少整局评分时强行覆盖原引擎选择，避免把吃营长/撞埋伏误改成硬换工兵。 */
+function __gameEngineerCaptureOptions(g, seat, intel) {
+  var out = [];
+  try {
+    var moves = g.movesForTurn ? g.movesForTurn() : [];
+    (moves || []).forEach(function (m) {
+      var d = m && m.capture;
+      if (!d || d.side === seat) return;
+      var knownEngineer = intel && ((intel.railEngineer && intel.railEngineer[d.id]) ||
+        (intel.mineEngineer && intel.mineEngineer[d.id]));
+      if (!knownEngineer) return;
+      var a = g.pieceById && g.pieceById[m.piece];
+      if (!a) return;
+      var cellType = 0;
+      try { cellType = g.board.cells[g.board.idx[m.to]].type; } catch (_) {}
+      var res = JQ.Rules.resolveBattle(a.kind, 'gongbing', cellType, g.sw, true);
+      out.push({
+        from: m.from, to: m.to, attackerId: a.id, attackerKind: a.kind,
+        targetId: d.id, immediateWin: !res.attackerDies && !!res.defenderDies,
+        attackerDies: !!res.attackerDies, defenderDies: !!res.defenderDies,
+        suicide: !!m.suicide
+      });
+    });
+  } catch (_) {}
+  return out;
+}
+
+function __gameObserveForAi(g, seat) {
+  var o = g.observe(seat);
+  var intel = __gameBuildIntel(g, seat);
+  __gameApplyIntel(g, o, seat, intel);
+  // 不把真实暗子 kind 暴露给桥接层候选；inf 只是推断约束。
+  o.pieces = (o.pieces || []).map(function (p) {
+    if (p.side === seat) return p;
+    var q = {
+      id: p.id, side: p.side, cell: p.cell, alive: p.alive,
+      hasMoved: !!p.hasMoved, mark: p.mark || null, inf: p.inf || null
+    };
+    if (!p.alive) q.dead = true;
+    return q;
+  });
+  return o;
+}
+function __gameFenghuoMove(g, seat) {
+  var agent = new JQ.AIAgent.AIAgent({
+    observe: function () { return __gameObserveForAi(g, seat); },
+    eventsSince: function (cursor) { return { events: g.eventsSince(seat, cursor), cursor: g.events.length }; },
+    board: g.board, seat: seat, tierKey: 'commander',
+    persona: (JQ.Persona && JQ.Persona.pick) ? JQ.Persona.pick(Math.random) : null,
+    rng: Math.random
+  });
+  // 桌面端：相比手机/旧版 420ms，把算力提高到 1800ms，同时覆盖 4 国预算
+  agent.params.budgetMs = 1800;
+  if (agent.params.budgetMs4p !== undefined) agent.params.budgetMs4p = 1800;
+  var gen = agent.think(), guard = Date.now() + 9000;
+  while (true) {
+    var r = gen.next();
+    if (r.done) return r.value || null;
+    if (Date.now() > guard) return null;
+  }
+}
+
+function __gameLiaoyuanMove(g, seat) {
+  try { if (JQ.Liaoyuan && JQ.Liaoyuan.init) JQ.Liaoyuan.init({ C: JQ.C, Rules: JQ.Rules }); } catch (_) {}
+  // 桌面端：旧版 360ms -> 1800ms，深度 7
+  var obs = __gameObserveForAi(g, seat);
+  var origObs = g.observe;
+  g.observe = function () { return obs; };
+  try {
+    return JQ.Liaoyuan.choose(g, seat, {
+      budgetMs: 1800, depth: 7, qdepth: 1,
+      memory: obs.__intel && obs.__intel.memory ? obs.__intel.memory : {}
+    });
+  } finally { g.observe = origObs; }
+}
+
+function __gameStartXinghuo(cur, g, seat) {
+  var agent = new JQ.Xinghuo.FourAgent({
+    observe: function () { return __gameObserveForAi(g, seat); },
+    eventsSince: function (cursor) { return g.eventsSince(seat, cursor); },
+    seat: seat, rng: Math.random, sw: g.sw,
+    // 桌面端：旧版 420ms/worlds4/depth6 -> 2600ms/worlds8/depth7
+    budgetMs: 2600, worlds: 8, depth: 7, rootK: 12, rootK2: 6, qdepth: 1, risk: 0.12
+  });
+  cur.asyncDone = false; cur.asyncErr = null; cur.xingResult = null;
+  agent.think().then(function (v) { cur.xingResult = v; cur.asyncDone = true; }, function (e) { cur.asyncErr = String(e && e.stack || e); cur.asyncDone = true; });
+}
+
+function __gameFinishAi(cur) {
+  var g = __GAME.g;
+  var cands = cur.candidates.slice();
+  if (cur.engine === 'xinghuo') {
+    if (cur.asyncErr) throw new Error(cur.asyncErr);
+    cands.push({ label: '星火', move: cur.xingResult });
+  } else {
+    if (!cur.asyncErr && cur.xingResult) cands.push({ label: '星火', move: cur.xingResult });
+  }
+  var moves = g.movesForTurn();
+  var legal = {};
+  moves.forEach(function (m) { legal[m.from + '>' + m.to] = m; });
+  var valid = [];
+  cands.forEach(function (c) {
+    if (!c || !c.move) return;
+    var f = c.move.from || (c.move.move && c.move.move.from);
+    var t = c.move.to || (c.move.move && c.move.move.to);
+    if (f && t && legal[f + '>' + t]) valid.push({ label: c.label, from: f, to: t });
+  });
+  var pick = null, label = cur.engine;
+  if (cur.engine === 'council') {
+    var groups = [];
+    valid.forEach(function (v) {
+      var key = v.from + '>' + v.to, grp = null;
+      for (var i = 0; i < groups.length; i++) if (groups[i].key === key) { grp = groups[i]; break; }
+      if (!grp) { grp = { key: key, from: v.from, to: v.to, labels: [] }; groups.push(grp); }
+      if (grp.labels.indexOf(v.label) < 0) grp.labels.push(v.label);
+    });
+    var order = ['烽火', '星火', '燎原'];
+    groups.sort(function (a, b) {
+      if (b.labels.length !== a.labels.length) return b.labels.length - a.labels.length;
+      var ra = 99, rb = 99;
+      a.labels.forEach(function (l) { var p = order.indexOf(l); if (p >= 0 && p < ra) ra = p; });
+      b.labels.forEach(function (l) { var p = order.indexOf(l); if (p >= 0 && p < rb) rb = p; });
+      return ra - rb;
+    });
+    if (groups.length) { pick = groups[0]; label = '三军 · ' + pick.labels.join('/') + ' ' + pick.labels.length + '票'; }
+  } else if (valid.length) {
+    pick = valid[0]; label = pick.label;
+  }
+  if (!pick && moves.length) {
+    // 极少数保底：优先选不吃亏的合法步，不再机械地走列表第一手
+    var pool = moves.filter(function (m) { return !m.suicide; });
+    if (!pool.length) pool = moves;
+    // 优先非炸弹吃子；其次普通走子；再用随机避免每局雷同
+    var scored = pool.map(function (m) {
+      var atk = g.occ[g.board.idx[m.from]], def = g.occ[g.board.idx[m.to]];
+      var sc = 0;
+      if (def) sc += (atk && atk.kind === 'zhadan') ? -3 : 2;
+      if (m.suicide) sc -= 5;
+      return { m: m, sc: sc + Math.random() * 0.5 };
+    });
+    scored.sort(function (a, b) { return b.sc - a.sc; });
+    pick = scored[0].m;
+    var nm = { fenghuo: '烽火', xinghuo: '星火', liaoyuan: '燎原', council: '三军会商' }[cur.engine] || '引擎';
+    label = nm + '·补步';
+  }
+  if (!pick) throw new Error('当前没有合法走法');
+  try {
+    var traceIntel = __gameBuildIntel(g, cur.seat);
+    var engineerOptions = __gameEngineerCaptureOptions(g, cur.seat, traceIntel);
+    var pickedLegal = legal[pick.from + '>' + pick.to] || null;
+    if (!__GAME.aiTrace) __GAME.aiTrace = [];
+    __GAME.aiTrace.push({
+      moveNo: g.moveNo + 1, seat: UI_OF_JS[cur.seat], engine: cur.engine, label: label,
+      from: pick.from, to: pick.to,
+      pickedCapture: !!(pickedLegal && pickedLegal.capture),
+      pickedTargetId: pickedLegal && pickedLegal.capture ? pickedLegal.capture.id : null,
+      engineerCaptureOptions: engineerOptions
+    });
+    if (__GAME.aiTrace.length > 300) __GAME.aiTrace.splice(0, __GAME.aiTrace.length - 300);
+  } catch (_) {}
+  g.applyMove(pick.from, pick.to);
+  return JSON.stringify(__gameMakeView(g, { aiLabel: label }));
+}
+
+function __gameAiStart(engine) {
+  var g = __GAME.g;
+  if (g.phase !== 'play') throw new Error('对局已结束');
+  if (g.turnSeat === 0) throw new Error('当前是人类回合');
+  var seat = g.turnSeat;
+  var cur = { engine: engine, seat: seat, candidates: [], asyncDone: true, asyncErr: null, xingResult: null };
+  __GAME_AI = cur;
+  if (engine === 'fenghuo') {
+    cur.candidates.push({ label: '烽火', move: __gameFenghuoMove(g, seat) });
+    return __gameFinishAi(cur);
+  }
+  if (engine === 'liaoyuan') {
+    cur.candidates.push({ label: '燎原', move: __gameLiaoyuanMove(g, seat) });
+    return __gameFinishAi(cur);
+  }
+  if (engine === 'xinghuo') {
+    __gameStartXinghuo(cur, g, seat);
+    return '__PENDING__';
+  }
+  // 三军会商：烽火 + 燎原同步，星火异步
+  cur.candidates.push({ label: '烽火', move: __gameFenghuoMove(g, seat) });
+  cur.candidates.push({ label: '燎原', move: __gameLiaoyuanMove(g, seat) });
+  __gameStartXinghuo(cur, g, seat);
+  return '__PENDING__';
+}
+
+globalThis.__gameCommand = function (reqJson) {
+  try {
+    var req = JSON.parse(reqJson || '{}');
+    var maps = __GAME ? __GAME.maps : null;
+    if (req.cmd === 'new') return __gameNew(req);
+    if (!__GAME) throw new Error('尚未开始对局');
+    var g = __GAME.g;
+    if (req.cmd === 'view') return JSON.stringify(__gameMakeView(g));
+    if (req.cmd === 'move') return __gameDoMove(req);
+    if (req.cmd === 'ai') {
+      var eng = req.engine;
+      if (!eng && __GAME.engines) eng = __GAME.engines[String(UI_OF_JS[g.turnSeat])] || __GAME.engines[UI_OF_JS[g.turnSeat]];
+      return __gameAiStart(eng || 'fenghuo');
+    }
+    if (req.cmd === 'review') {
+      if (g.phase !== 'over' && !(g.result && g.result.over)) throw new Error('对局尚未结束');
+      __GAME.revealAll = true; return JSON.stringify(__gameMakeView(g, { fullReveal: true }));
+    }
+    if (req.cmd === 'export') {
+      // 允许未终局导出当前进度，便于把问题棋谱发给开发者；文件内会标注含完整布阵。
+      return __gameExport();
+    }
+    if (req.cmd === 'selftest_end') {
+      g.phase = 'over'; g.result = { over: true, winners: [0, 2], reason: '自测结束' };
+      return JSON.stringify({ ok: true });
+    }
+    if (req.cmd === 'resign') { g.resign(0, false); return JSON.stringify(__gameMakeView(g)); }
+    if (req.cmd === 'draw') { g.draw('drawAgreed'); return JSON.stringify(__gameMakeView(g)); }
+    if (req.cmd === 'end') {
+      // 玩家主动结束：无论对局进行到何种程度（含已出局观战、轮到 AI），都按玩家意见立即终止
+      if (g.phase === 'play') {
+        g.phase = 'over';
+        g.result = { over: true, winners: [], reason: 'playerEnded' };
+        __GAME_AI = null;
+      }
+      return JSON.stringify(__gameMakeView(g));
+    }
+    if (req.cmd === 'debugTruth') {
+      // 仅自测脚本使用：返回真实棋子军衔，供隐藏信息自动化测试比对（绝不供界面调用）
+      var truth = g.pieces.map(function (p) { var rc = (maps || __gameMaps(g)).rcByCellId[p.cell] || {r:-1,c:-1}; return { id: parseInt(String(p.id).replace(/^p/,''),10), side: UI_OF_JS[p.side], kind: p.kind, alive: p.alive, r: rc.r, c: rc.c }; });
+      return JSON.stringify({ ok: true, pieces: truth, turnSeat: UI_OF_JS[g.turnSeat], phase: g.phase, moveNo: g.moveNo, result: g.result });
+    }
+    throw new Error('未知指令：' + req.cmd);
+  } catch (e) { return __gameError(e); }
+};
+
+globalThis.__gameFinish = function () {
+  try {
+    var cur = __GAME_AI;
+    if (!cur) return __gameError(new Error('没有进行中的 AI 请求'));
+    if (!cur.asyncDone) return '__PENDING__';
+    __GAME_AI = null;
+    return __gameFinishAi(cur);
+  } catch (e) { __GAME_AI = null; return __gameError(e); }
+};

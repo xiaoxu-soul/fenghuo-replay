@@ -1,0 +1,288 @@
+/* ================= 单机四国军棋（下棋功能页） ================= */
+#gameRoot { position: fixed; inset: 0; z-index: 9000; background: #f3efe7; display: none; overflow: hidden; }
+#gameRoot.on { display: block; }
+#gStage { position: absolute; left: 50%; top: 50%; width: 1200px; height: 800px; margin-left: -600px; margin-top: -400px; transform-origin: center center;
+  background: radial-gradient(1050px 560px at 50% -10%, #fdfaf4 0%, #f4f0e7 58%, #eee9df 100%); color: #222834;
+  font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif; }
+#gStage * { box-sizing: border-box; }
+#gStage button { font-family: inherit; cursor: pointer; }
+#gStage .hidden { display: none !important; }
+
+/* 顶栏 */
+.g-top { position: absolute; left: 0; top: 0; width: 1200px; height: 72px; border-bottom: 1px solid #e0d9cb; background: linear-gradient(180deg, #fdfbf7, #f8f3ea); }
+.g-brand { position: absolute; left: 16px; top: 0; height: 72px; display: flex; align-items: center; gap: 10px; }
+.g-logo { width: 44px; height: 44px; border-radius: 10px; background: #1b2333; overflow: hidden; flex: none; display: flex; align-items: center; justify-content: center; }
+.g-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.g-title-wrap { display: flex; flex-direction: column; justify-content: center; line-height: 1.1; }
+.g-title-row { display: flex; align-items: center; gap: 7px; }
+.g-title-row h1 { margin: 0; font-size: 21px; font-weight: 900; letter-spacing: .5px; color: #20242c; }
+.g-tag { font-size: 11px; padding: 2px 7px; border-radius: 9px; background: #fbf0df; color: #8a5c19; border: 1px solid #ead6b4; font-weight: 700; }
+.g-sub { margin-top: 4px; font-size: 11.5px; color: #7c8390; }
+.g-mode-pill { height: 30px; padding: 0 14px; border-radius: 15px; border: 1px solid #e2b955; background: #fbf1dc; color: #8a5c19; font-size: 12.5px; font-weight: 800; }
+.g-mode-pill:hover { background: #f8e8c8; }
+.g-actions { position: absolute; right: 16px; top: 0; height: 72px; display: flex; align-items: center; gap: 8px; }
+.g-btn { height: 32px; padding: 0 14px; border-radius: 9px; border: 1px solid #e0d9cb; background: #fffdf8; color: #2a303b; font-size: 12.5px; font-weight: 600; }
+.g-btn:hover { border-color: #cabfa9; background: #fff; }
+.g-btn.dark { background: #1b2333; color: #fff; border-color: #1b2333; }
+.g-btn.dark:hover { background: #2a3448; }
+.g-btn.gold { background: #f6e3bd; border-color: #e2b955; color: #7a5115; font-weight: 800; }
+.g-btn.soft { background: #f7f3eb; }
+.g-btn.red { background: #fbece9; border-color: #ecc0ba; color: #c44436; }
+.g-pill { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 13px; border-radius: 15px; background: #f6e3bd; color: #7a5115; font-size: 12.5px; font-weight: 800; border: 1px solid #e7c98d; }
+
+/* 三栏 */
+.g-panel { position: absolute; top: 84px; height: 704px; background: #fffdf8; border: 1px solid #e6e0d5; border-radius: 12px; box-shadow: 0 1px 4px rgba(50,40,20,.05); padding: 15px 16px; overflow: hidden; display: flex; flex-direction: column; }
+#gLeft { left: 14px; width: 262px; }
+#gRight { right: 14px; width: 278px; }
+#gBoardWrap { position: absolute; left: 286px; top: 84px; width: 618px; height: 704px; background: #fffdf8; border: 1px solid #e6e0d5; border-radius: 12px; box-shadow: 0 1px 4px rgba(50,40,20,.05); overflow: hidden; }
+#gBoardFit { position: absolute; left: 50%; top: 50%; width: 675px; height: 624px; margin-left: -337.5px; margin-top: -312px; transform-origin: center center; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+#gBoardSvg, #gOverlaySvg { position: absolute; left: 0; top: 0; width: 675px; height: 624px; display: block; pointer-events: none; }
+#gPiecesLayer, #gCasLayer { position: absolute; left: 0; top: 0; width: 675px; height: 624px; pointer-events: none; }
+
+.g-panel-title { font-size: 16px; font-weight: 900; color: #222834; padding-left: 10px; border-left: 3px solid #d98a32; line-height: 19px; margin-bottom: 8px; }
+.g-desc { font-size: 11.2px; line-height: 1.65; color: #6f7684; margin-bottom: 9px; }
+.g-label { font-size: 11px; color: #7c8390; margin: 4px 0 5px 1px; }
+.g-mode-card { border: 1.5px solid #e2dacb; background: #fffdf8; border-radius: 10px; padding: 9px 12px; margin-bottom: 8px; cursor: pointer; position: relative; }
+.g-mode-card.sel { border-color: #d9a441; background: #fdf5e4; }
+.g-mode-card b { display: block; font-size: 13.5px; color: #272d38; margin-bottom: 3px; }
+.g-mode-card span { font-size: 10.5px; color: #7b8190; line-height: 1.45; display: block; }
+.g-mode-card.sel::after { content: "●"; position: absolute; right: 11px; top: 11px; color: #b87718; font-size: 10px; }
+.g-cur-layout { background: #f9f5ec; border: 1px solid #ebe3d4; border-radius: 10px; padding: 9px 11px; margin: 3px 0 9px; }
+.g-cur-layout b { display: block; font-size: 13px; color: #252b36; margin-bottom: 3px; }
+.g-cur-layout span { font-size: 10.5px; color: #7c8390; }
+.g-btn-full { width: 100%; height: 34px; border-radius: 9px; border: 1px solid #e0d9cb; background: #fffdf8; color: #222834; font-size: 13px; font-weight: 700; margin-bottom: 7px; }
+.g-btn-full.dark { background: #1b2333; color: #fff; border-color: #1b2333; font-size: 14px; height: 38px; margin-bottom: 9px; }
+.g-btn-full:hover { filter: brightness(.985); }
+.g-row2 { display: flex; gap: 7px; margin-bottom: 7px; }
+.g-row2 .g-btn-full { margin-bottom: 0; }
+
+/* 玩家卡片 */
+.g-pcard { border: 1.5px solid #e1d9ca; border-radius: 10px; padding: 8px 11px; margin-bottom: 8px; background: #fff; position: relative; }
+.g-pcard.s0 { background: #fff4e8; border-color: #e2b077; }
+.g-pcard.s1 { background: #f5effc; border-color: #bba6da; }
+.g-pcard.s2 { background: #eef8f2; border-color: #9cc9b2; }
+.g-pcard.s3 { background: #eff4fb; border-color: #a5bde0; }
+.g-pcard .gp-head { display: flex; justify-content: space-between; align-items: baseline; }
+.g-pcard .gp-name { font-size: 13px; font-weight: 900; }
+.g-pcard.s0 .gp-name { color: #b25a1e; } .g-pcard.s1 .gp-name { color: #5b3b8f; }
+.g-pcard.s2 .gp-name { color: #2c7a55; } .g-pcard.s3 .gp-name { color: #2f5d9e; }
+.g-pcard .gp-state { font-size: 10.5px; font-weight: 700; color: #8a8f9b; }
+.g-pcard .gp-state.active { color: #c17017; }
+.g-pcard .gp-nick { margin-top: 3px; font-size: 12px; color: #555c68; }
+.g-pcard .gp-role { margin-top: 2px; font-size: 10px; color: #8a8f9b; }
+.g-hint { background: #f9edcf; color: #7d5717; border-radius: 9px; padding: 7px 9px; font-size: 11px; line-height: 1.45; margin-top: 3px; }
+.g-hint.gray { background: #f1eee8; color: #6e7583; }
+
+/* 棋盘内元素 */
+.g-build { position: absolute; border-radius: 10px; text-align: center; overflow: hidden; }
+.g-build.cas { border: 1px solid; display: flex; flex-direction: column; align-items: center; padding-top: 9px; }
+.g-build.cas .gc-title { font-size: 12px; line-height: 16px; font-weight: 800; }
+.g-build.cas .gc-empty { font-size: 11px; color: rgba(90,95,105,.45); margin-top: 44px; }
+.g-build.cas .gc-grid { display: flex; flex-wrap: wrap; gap: 5px 6px; width: 132px; margin-top: 6px; }
+.g-build.cas .gc-chip { width: 23px; height: 17px; border-radius: 4px; color: #fff; font-size: 10px; line-height: 17px; font-weight: 700; text-align: center; }
+.g-build.cas .gc-chip.blank { opacity: .95; }
+.gpiece { position: absolute; width: 28px; height: 18px; margin-left: -14px; margin-top: -9px; border-radius: 4.5px; color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 0 rgba(20,15,8,.28), inset 0 1px 0 rgba(255,255,255,.24); font-size: 9.6px; letter-spacing: -.2px; white-space: nowrap; }
+.gpiece.s0 { background: #d9822b; } .gpiece.s1 { background: #7a5cb8; } .gpiece.s2 { background: #3f8a63; } .gpiece.s3 { background: #416fb8; }
+.gpiece .gmk { position: absolute; right: -1px; top: -2px; font-size: 9.5px; line-height: 11px; font-weight: 800; color: #fff1aa; text-shadow: 0 1px 1px rgba(0,0,0,.5); }
+.gpiece.selring { box-shadow: 0 0 0 2.4px #e2b055, 0 1px 0 rgba(20,15,8,.28); z-index: 6; }
+
+/* 右侧记录 */
+.g-rec-head { font-size: 12.5px; color: #6f7684; margin: 2px 0 5px; }
+.g-rec-desc { font-size: 12.2px; font-weight: 700; color: #2a303b; line-height: 1.55; margin-bottom: 8px; }
+.g-rec-btns { display: flex; gap: 7px; margin-bottom: 10px; }
+.g-rec-btns button { flex: 1; height: 30px; border-radius: 8px; border: 1px solid #e0d9cb; background: #fffdf8; color: #2a303b; font-size: 12px; font-weight: 700; }
+.g-rec-btns button:hover { background: #faf5ea; }
+.g-hist { flex: 1; overflow-y: auto; padding-right: 4px; }
+.g-hist-title { font-size: 12px; color: #6f7684; margin-bottom: 5px; }
+.g-log-row { padding: 5px 7px; border-radius: 7px; font-size: 11.5px; color: #343b48; line-height: 1.45; margin-bottom: 3px; background: #faf7f1; }
+.g-log-row.active { background: #1b2333; color: #fff; }
+.g-log-row .no { font-weight: 800; margin-right: 5px; }
+
+/* 布局库 */
+.g-tabs { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 5px; }
+.g-chip { height: 24px; padding: 0 10px; border-radius: 12px; border: 1px solid #e0d9cb; background: #fffdf8; color: #6d7482; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.g-chip.sel { background: #1b2333; color: #fff; border-color: #1b2333; }
+.g-chip.sub { height: 22px; font-size: 10.8px; border-radius: 11px; }
+.g-chip.sub.sel { background: #f9e6bf; color: #7d5515; border-color: #e2b955; }
+.g-layout-count { font-size: 10.8px; color: #7c8390; margin: 3px 0 5px; }
+.g-layout-list { flex: 1; overflow-y: auto; padding-right: 4px; }
+.g-lcard { display: flex; gap: 10px; align-items: center; border: 1.5px solid #e2dacb; background: #fffdf8; border-radius: 10px; padding: 7px 9px; margin-bottom: 6px; cursor: pointer; position: relative; }
+.g-lcard.sel { border-color: #d9a441; background: #fdf5e4; }
+.g-mini { width: 64px; height: 66px; flex: none; display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(6, 1fr); gap: 1px; background: #f6f0e4; border-radius: 4px; padding: 2px; }
+.g-mini i { display: flex; align-items: center; justify-content: center; font-size: 7.5px; font-weight: 800; font-style: normal; border-radius: 2px; color: #b2732f; }
+.g-mini i.on { background: #d9822b; color: #fff; }
+.g-mini i.camp { background: transparent; border: 1px solid #dcc49d; border-radius: 50%; }
+.g-lcard .g-linfo { flex: 1; min-width: 0; }
+.g-lcard .g-lname { font-size: 13px; font-weight: 800; color: #252b36; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 20px; }
+.g-lcard .g-lcat { font-size: 10.5px; color: #b06b25; margin-top: 2px; }
+.g-lcard .g-ldesc { font-size: 10.5px; color: #8a909b; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.g-star { position: absolute; right: 9px; top: 8px; border: 0; background: transparent; font-size: 17px; line-height: 1; color: #bbb7ae; padding: 0; }
+.g-star.on { color: #d9a441; }
+.g-del-saved { position: absolute; right: 10px; bottom: 7px; border: 0; background: #f6ece8; color: #b25a4e; font-size: 9.5px; border-radius: 6px; padding: 1px 5px; }
+
+/* 弹窗 */
+.g-mask { position: absolute; inset: 0; background: rgba(15,18,25,.32); z-index: 30; display: flex; align-items: center; justify-content: center; }
+.g-modal { background: #fffdf8; border: 1px solid #e0d9cb; border-radius: 16px; box-shadow: 0 18px 50px rgba(20,20,30,.25); display: flex; flex-direction: column; padding: 22px; position: relative; }
+.g-modal.rules { width: 780px; height: 705px; }
+.g-modal.history { width: 560px; height: 430px; }
+.g-modal .gm-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.g-modal .gm-head h2 { margin: 0; font-size: 23px; font-weight: 900; color: #222834; }
+.g-modal .gm-head span { font-size: 12px; color: #7c8390; }
+.g-rules-scroll { flex: 1; overflow-y: auto; padding-right: 10px; }
+.g-rules-scroll h3 { font-size: 19px; color: #8a5c19; margin: 10px 0 7px; font-weight: 900; }
+.g-rules-scroll p { font-size: 14.8px; line-height: 1.58; color: #2a303b; margin: 0 0 6px; }
+.g-rules-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+.g-rules-foot label { font-size: 12.5px; color: #2a303b; display: flex; align-items: center; gap: 6px; }
+.g-close-btn { width: 104px; height: 36px; border-radius: 9px; border: 0; background: #1b2333; color: #fff; font-size: 14px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.g-history-body { flex: 1; overflow-y: auto; margin-top: 3px; }
+.g-history-foot { margin-top: 10px; display: flex; justify-content: flex-start; }
+.g-hitem { display: flex; align-items: center; justify-content: space-between; padding: 9px 11px; border-radius: 9px; background: #faf7f1; border: 1px solid #eee7da; margin-bottom: 7px; }
+.g-hitem b { font-size: 13px; display: block; color: #252b36; }
+.g-hitem span { font-size: 10.8px; color: #7c8390; }
+.g-hitem button { height: 28px; padding: 0 11px; border-radius: 7px; border: 1px solid #dfd7c8; background: #fff; color: #2a303b; font-size: 11.5px; font-weight: 700; }
+.g-empty { font-size: 12px; color: #7c8390; padding: 18px 4px; }
+
+/* 标记菜单 */
+.g-markmenu { position: absolute; z-index: 40; width: 246px; background: #fffdf8; border: 1px solid #e0d9cb; border-radius: 12px; box-shadow: 0 10px 30px rgba(20,20,30,.22); padding: 10px; }
+.g-markmenu .gmm-title { font-size: 13.5px; font-weight: 800; color: #222834; }
+.g-markmenu .gmm-sub { font-size: 9.5px; color: #7c8390; margin: 2px 0 5px; }
+.g-markmenu .gmm-opts { display: flex; flex-wrap: wrap; gap: 5px; }
+.g-markmenu .gmm-opts button { width: 38px; height: 28px; border-radius: 7px; border: 1px solid #e0d9cb; background: #f7f3eb; color: #222834; font-size: 12px; font-weight: 700; }
+.g-markmenu .gmm-opts button.on { background: #1b2333; color: #fff; border-color: #1b2333; }
+.g-markmenu .gmm-foot { display: flex; gap: 6px; margin-top: 7px; }
+.g-markmenu .gmm-foot button { height: 28px; border-radius: 7px; border: 1px solid #e0d9cb; font-size: 11.5px; font-weight: 700; padding: 0 10px; background: #f7f3eb; color: #222834; }
+.g-markmenu .gmm-foot button.red { background: #fcece9; color: #c44436; border-color: #ecc0ba; }
+
+/* 提示条 */
+#gToast { position: absolute; left: 50%; top: 82px; transform: translateX(-50%); z-index: 60; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+.g-toast { background: #1b2333; color: #fff; font-size: 13px; padding: 8px 18px; border-radius: 999px; box-shadow: 0 6px 18px rgba(15,20,35,.25); max-width: 660px; text-align: center; line-height: 1.45; }
+
+/* 滚动条 */
+#gStage ::-webkit-scrollbar { width: 6px; height: 6px; }
+#gStage ::-webkit-scrollbar-thumb { background: #d7cfbf; border-radius: 3px; }
+
+/* 四按钮（认输/求和/暂存/结束） */
+.g-rec-btns button.end { color: #b25a4e; border-color: #e6c4bd; background: #fdf4f1; }
+.g-result-box { background: #f7f3eb; border-radius: 9px; padding: 8px 10px; margin-bottom: 8px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.g-result-box b { font-size: 16px; }
+.g-result-box span { font-size: 10.8px; color: #7c8390; }
+
+/* ================= 手机横屏紧凑布局（安卓 WebView） ================= */
+#gameRoot.compact #gStage { left: 0; top: 0; width: 100%; height: 100%; margin: 0; transform: none !important; }
+#gameRoot.compact .g-top { width: 100%; height: 48px; }
+#gameRoot.compact .g-brand { left: 10px; height: 48px; gap: 7px; }
+#gameRoot.compact .g-logo { width: 30px; height: 30px; border-radius: 7px; }
+#gameRoot.compact .g-title-row { gap: 5px; }
+#gameRoot.compact .g-title-row h1 { font-size: 15.5px; letter-spacing: .2px; }
+#gameRoot.compact .g-tag { font-size: 9px; padding: 1px 5px; border-radius: 7px; }
+#gameRoot.compact .g-sub { font-size: 9.2px; margin-top: 2px; }
+#gameRoot.compact .g-actions { right: 10px; height: 48px; gap: 5px; }
+#gameRoot.compact .g-btn { height: 30px; padding: 0 9px; font-size: 11.5px; border-radius: 8px; }
+#gameRoot.compact .g-pill { height: 26px; padding: 0 9px; font-size: 11px; }
+#gameRoot.compact .g-panel { top: 52px; height: calc(100% - 60px); border-radius: 10px; padding: 10px 9px; }
+#gameRoot.compact #gLeft { left: 8px; width: 188px; }
+#gameRoot.compact #gRight { right: 8px; width: 204px; }
+#gameRoot.compact #gBoardWrap { left: 200px; right: 216px; top: 52px; width: auto; height: calc(100% - 60px); border-radius: 10px; }
+
+#gameRoot.compact .g-panel-title { font-size: 13px; line-height: 16px; padding-left: 7px; border-left-width: 2.5px; margin-bottom: 6px; }
+#gameRoot.compact .g-desc { font-size: 9.6px; line-height: 1.45; margin-bottom: 6px; }
+#gameRoot.compact .g-label { font-size: 9.5px; margin: 2px 0 4px 1px; }
+#gameRoot.compact .g-mode-card { padding: 5px 7px; margin-bottom: 5px; border-radius: 8px; border-width: 1.3px; }
+#gameRoot.compact .g-mode-card b { font-size: 11.2px; margin-bottom: 2px; }
+#gameRoot.compact .g-mode-card span { font-size: 9px; line-height: 1.35; }
+#gameRoot.compact .g-mode-card.sel::after { right: 7px; top: 6px; font-size: 8px; }
+#gameRoot.compact .g-cur-layout { padding: 5px 7px; margin: 2px 0 5px; border-radius: 8px; }
+#gameRoot.compact .g-cur-layout b { font-size: 10.5px; margin-bottom: 1px; }
+#gameRoot.compact .g-cur-layout span { font-size: 9px; }
+#gameRoot.compact .g-btn-full { height: 29px; font-size: 11px; margin-bottom: 5px; border-radius: 8px; }
+#gameRoot.compact .g-btn-full.dark { height: 33px; font-size: 12.5px; margin-bottom: 6px; }
+#gameRoot.compact .g-row2 { gap: 5px; margin-bottom: 5px; }
+#gameRoot.compact .g-hint { font-size: 9.5px; padding: 5px 7px; line-height: 1.4; border-radius: 7px; }
+
+#gameRoot.compact .g-pcard { padding: 5px 7px; margin-bottom: 5px; border-radius: 8px; border-width: 1.3px; }
+#gameRoot.compact .g-pcard .gp-name { font-size: 10.5px; }
+#gameRoot.compact .g-pcard .gp-state { font-size: 9px; }
+#gameRoot.compact .g-pcard .gp-nick { font-size: 9.6px; margin-top: 2px; }
+
+#gameRoot.compact .g-rec-head { font-size: 10.5px; margin: 1px 0 3px; }
+#gameRoot.compact .g-rec-desc { font-size: 10.4px; line-height: 1.4; margin-bottom: 5px; }
+#gameRoot.compact .g-rec-btns { gap: 4px; margin-bottom: 6px; }
+#gameRoot.compact .g-rec-btns button { height: 28px; font-size: 10.8px; border-radius: 7px; }
+#gameRoot.compact .g-hist-title { font-size: 10.5px; margin-bottom: 4px; }
+#gameRoot.compact .g-hist { padding-right: 2px; }
+#gameRoot.compact .g-log-row { font-size: 10px; padding: 3px 5px; margin-bottom: 2px; border-radius: 6px; }
+#gameRoot.compact .g-result-box { padding: 5px 7px; margin-bottom: 5px; border-radius: 8px; }
+#gameRoot.compact .g-result-box b { font-size: 13px; }
+#gameRoot.compact .g-result-box span { font-size: 9.5px; }
+
+#gameRoot.compact .g-tabs { gap: 4px; margin-bottom: 4px; }
+#gameRoot.compact .g-chip { height: 21px; padding: 0 7px; font-size: 10px; border-radius: 10px; }
+#gameRoot.compact .g-chip.sub { height: 20px; font-size: 9.5px; padding: 0 6px; }
+#gameRoot.compact .g-layout-count { font-size: 9.5px; margin: 2px 0 4px; }
+#gameRoot.compact .g-layout-list { padding-right: 2px; }
+#gameRoot.compact .g-lcard { padding: 4px 6px; gap: 6px; border-radius: 8px; margin-bottom: 4px; border-width: 1.2px; }
+#gameRoot.compact .g-mini { width: 50px; height: 54px; padding: 1.5px; gap: .5px; }
+#gameRoot.compact .g-mini i { font-size: 6.2px; border-radius: 1.5px; }
+#gameRoot.compact .g-lcard .g-lname { font-size: 10.5px; padding-right: 17px; }
+#gameRoot.compact .g-lcard .g-lcat, #gameRoot.compact .g-lcard .g-ldesc { font-size: 9px; margin-top: 1px; }
+#gameRoot.compact .g-star { right: 5px; top: 4px; font-size: 14px; }
+#gameRoot.compact .g-del-saved { right: 6px; bottom: 4px; font-size: 8.5px; padding: 0 4px; border-radius: 5px; }
+
+#gameRoot.compact .g-modal.rules { width: 94vw; height: 92vh; padding: 12px 16px; border-radius: 12px; }
+#gameRoot.compact .g-modal.history { width: 76vw; height: 82vh; padding: 12px 16px; border-radius: 12px; }
+#gameRoot.compact .g-modal .gm-head { margin-bottom: 5px; }
+#gameRoot.compact .g-modal .gm-head h2 { font-size: 17px; }
+#gameRoot.compact .g-modal .gm-head span { font-size: 10px; }
+#gameRoot.compact .g-rules-scroll h3 { font-size: 15px; margin: 7px 0 5px; }
+#gameRoot.compact .g-rules-scroll p { font-size: 11.8px; line-height: 1.5; margin-bottom: 5px; }
+#gameRoot.compact .g-rules-foot { margin-top: 6px; }
+#gameRoot.compact .g-rules-foot label { font-size: 10.5px; gap: 4px; }
+#gameRoot.compact .g-close-btn { width: 92px; height: 32px; font-size: 12.5px; border-radius: 8px; }
+#gameRoot.compact .g-history-body { margin-top: 2px; }
+#gameRoot.compact .g-hitem { padding: 6px 8px; margin-bottom: 5px; border-radius: 8px; }
+#gameRoot.compact .g-hitem b { font-size: 11px; }
+#gameRoot.compact .g-hitem span { font-size: 9.5px; }
+#gameRoot.compact .g-empty { font-size: 10.5px; padding: 12px 4px; }
+
+#gameRoot.compact .g-markmenu { width: 214px; padding: 8px; border-radius: 10px; }
+#gameRoot.compact .g-markmenu .gmm-title { font-size: 12px; }
+#gameRoot.compact .g-markmenu .gmm-sub { font-size: 9px; }
+#gameRoot.compact .g-markmenu .gmm-opts { gap: 4px; }
+#gameRoot.compact .g-markmenu .gmm-opts button { width: 32px; height: 26px; font-size: 11px; border-radius: 6px; }
+#gameRoot.compact .g-markmenu .gmm-foot { gap: 5px; margin-top: 6px; }
+#gameRoot.compact .g-markmenu .gmm-foot button { height: 26px; font-size: 10.5px; padding: 0 9px; }
+
+#gameRoot.compact #gToast { top: 54px; }
+#gameRoot.compact .g-toast { font-size: 11.5px; padding: 6px 14px; max-width: 70vw; }
+
+/* 手机横屏 · 布阵页左栏：隐藏长说明与提示，保证“收藏此布局”等按钮完整露出 */
+#gameRoot.compact #gLeft.setup .g-desc,
+#gameRoot.compact #gLeft.setup .g-label,
+#gameRoot.compact #gLeft.setup .g-hint { display: none; }
+#gBoardFit, #gBoardFit * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* 手机横屏：下棋/复盘切换键固定在右上角同一位置，不随各页按钮数量移动 */
+#gameRoot.compact .g-actions { right: 8px; padding-right: 50px; }
+#gameRoot.compact .g-mode-switch,
+html.compact #btnModeGame {
+  position: absolute;
+  top: 50%;
+  z-index: 20;
+  width: 44px;
+  min-width: 44px;
+  height: 31px;
+  padding: 0;
+  border-radius: 9px;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 29px;
+  text-align: center;
+  background: linear-gradient(135deg, #202b43 0%, #111827 58%, #2a1d16 100%);
+  color: #f4e3bd;
+  border: 1px solid transparent;
+  box-shadow: 0 2px 6px rgba(20, 15, 8, .22);
+  transform: translateY(-50%);
+}
+#gameRoot.compact .g-mode-switch { right: 0; }
+html.compact #btnModeGame { right: 8px; }
+html.compact .top-actions { padding-right: 50px; }

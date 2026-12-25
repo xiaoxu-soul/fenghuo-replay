@@ -423,9 +423,32 @@
     }
   }
 
+  // 烽火下棋页导出的内部 JSON 棋谱（含未终局诊断棋谱）
+  function parseFhJson(text, filename) {
+    var g = JSON.parse(text);
+    if (!g || !Array.isArray(g.init) || !Array.isArray(g.moves)) {
+      throw new Error('不是有效的烽火 JSON 棋谱');
+    }
+    g.format = g.format || 'jgs';
+    g.formatLabel = g.formatLabel || '烽火JSON';
+    g.filename = filename || g.filename || '烽火棋谱.json';
+    g.posts = Array.isArray(g.posts) ? g.posts : [[]];
+    while (g.posts.length < g.moves.length + 1) g.posts.push([]);
+    g.players = Array.isArray(g.players) ? g.players : [];
+    g.warnings = Array.isArray(g.warnings) ? g.warnings : [];
+    g.variations = Array.isArray(g.variations) ? g.variations : [];
+    return g;
+  }
+
   // 根据文件头自动识别
   function parseAuto(bytes, filename) {
     var n = filename || '';
+    if (/\.json$/i.test(n)) {
+      return parseFhJson(new TextDecoder('utf-8').decode(bytes), n);
+    }
+    if (bytes.length >= 1 && bytes[0] === 0x7b) {
+      try { return parseFhJson(new TextDecoder('utf-8').decode(bytes), n); } catch (e) { /* 不是 JSON 棋谱时继续走二进制解析 */ }
+    }
     if (bytes.length >= 10) {
       var m = '';
       for (var i = 0; i < 10; i++) m += String.fromCharCode(bytes[i]);

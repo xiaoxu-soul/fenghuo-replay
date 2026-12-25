@@ -1,8 +1,10 @@
 use crate::engine_host::{EngineHost, EngineResult};
+use crate::game_host::{GameHost, GameResult};
 use crate::model::*;
 use eframe::egui::{self, Align, Align2, Color32, CornerRadius, FontId, Frame, Layout, Margin, Pos2, Rect, RichText, ScrollArea, Sense, Stroke, StrokeKind, TextureHandle, TextureOptions, Ui, UiBuilder, Vec2};
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use serde_json::Value;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -66,15 +68,231 @@ fn meta_path(key: &str) -> PathBuf { meta_dir().join(format!("{}.json", key)) }
 fn load_meta(key: &str) -> GameMeta { std::fs::read_to_string(meta_path(key)).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default() }
 fn save_meta(key: &str, meta: &GameMeta) { ensure_dirs(); if let Ok(s) = serde_json::to_string_pretty(meta) { let _ = std::fs::write(meta_path(key), s); } }
 
+// ---------------- game layouts / local store ----------------
+fn tpl_char_to_typ(ch: char) -> u8 {
+    match ch { '司' => 1, '军' => 2, '师' => 3, '旅' => 4, '团' => 5, '营' => 6, '连' => 7, '排' => 8, '工' => 9, '炸' => 10, '雷' => 11, '旗' => 12, _ => 0 }
+}
+fn tpl_typ_to_char(t: u8) -> char {
+    match t { 1 => '司', 2 => '军', 3 => '师', 4 => '旅', 5 => '团', 6 => '营', 7 => '连', 8 => '排', 9 => '工', 10 => '炸', 11 => '雷', 12 => '旗', _ => '.' }
+}
+fn is_layout_camp(ri: usize, ci: usize) -> bool { matches!((ri, ci), (1, 1) | (1, 3) | (2, 2) | (3, 1) | (3, 3)) }
+fn grid_rows(grid: &[String]) -> Vec<Vec<char>> {
+    grid.iter().map(|r| { let mut v: Vec<char> = r.chars().collect(); v.resize(5, '.'); v }).collect()
+}
+fn grid_from_rows(rows: &[Vec<char>]) -> Vec<String> { rows.iter().map(|r| r.iter().collect()).collect() }
+
+fn validate_layout_grid(grid: &[String]) -> Result<(), String> {
+    if grid.len() != 6 { return Err("阵型必须有 6 行".into()); }
+    let rows = grid_rows(grid);
+    let mut counts = [0u32; 13];
+    for ri in 0..6 {
+        for ci in 0..5 {
+            let ch = rows[ri][ci];
+            if is_layout_camp(ri, ci) {
+                if ch != '.' { return Err("行营格必须留空".into()); }
+                continue;
+            }
+            let t = tpl_char_to_typ(ch) as usize;
+            if t == 0 { return Err(format!("第{}行第{}列有空位或非法棋子", ri + 1, ci + 1)); }
+            counts[t] += 1;
+            if t == 12 && !(ri == 5 && (ci == 1 || ci == 3)) { return Err("军旗必须放在底线大本营".into()); }
+            if t == 11 && ri < 4 { return Err("地雷只能放在最后两行".into()); }
+            if t == 10 && ri == 0 { return Err("炸弹不能放在锋线第一行".into()); }
+        }
+    }
+    let want = [0u32, 1, 1, 2, 2, 2, 2, 3, 3, 3, 2, 3, 1];
+    for t in 1..=12usize { if counts[t] != want[t] { return Err(format!("{} 数量应为 {}，当前 {}", UNI_NAME[t], want[t], counts[t])); } }
+    Ok(())
+}
+fn swap_layout_pieces(grid: &[String], a: (usize, usize), b: (usize, usize)) -> Result<Vec<String>, String> {
+    if a == b { return Ok(grid.to_vec()); }
+    if is_layout_camp(a.0, a.1) || is_layout_camp(b.0, b.1) { return Err("行营格不能摆子".into()); }
+    if a.0 > 5 || b.0 > 5 || a.1 > 4 || b.1 > 4 { return Err("不在本方布阵区".into()); }
+    let mut rows = grid_rows(grid);
+    let ca = rows[a.0][a.1]; let cb = rows[b.0][b.1];
+    rows[a.0][a.1] = cb; rows[b.0][b.1] = ca;
+    let out = grid_from_rows(&rows);
+    validate_layout_grid(&out)?;
+    Ok(out)
+}
+fn mirror_layout_grid(grid: &[String]) -> Vec<String> {
+    grid_rows(grid).into_iter().map(|mut r| { r.reverse(); r.iter().collect::<String>() }).collect()
+}
+fn setup_map_from_grid(grid: &[String]) -> serde_json::Map<String, serde_json::Value> {
+    let mut out = serde_json::Map::new();
+    let rows = grid_rows(grid);
+    for ri in 0..6 { for ci in 0..5 {
+        let t = tpl_char_to_typ(rows[ri][ci]);
+        if t > 0 {
+            let k = match t { 1 => "siling", 2 => "junzhang", 3 => "shizhang", 4 => "lvzhang", 5 => "tuanzhang", 6 => "yingzhang", 7 => "lianzhang", 8 => "paizhang", 9 => "gongbing", 10 => "zhadan", 11 => "dilei", _ => "junqi" };
+            out.insert(format!("s0r{}c{}", ri + 1, ci + 1), serde_json::Value::String(k.into()));
+        }
+    }}
+    out
+}
+fn layout_store_path() -> PathBuf { data_dir().join("layouts.json") }
+fn app_state_path() -> PathBuf { data_dir().join("app_state.json") }
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+struct AppStateFile { #[serde(default)] mode: String }
+fn load_layout_store() -> LayoutStoreFile {
+    std::fs::read_to_string(layout_store_path()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+}
+fn write_layout_store(saved: &[SavedLayout], favs: &HashSet<String>) {
+    ensure_dirs();
+    let f = LayoutStoreFile { saved: saved.to_vec(), favorites: favs.iter().cloned().collect() };
+    if let Ok(s) = serde_json::to_string_pretty(&f) { let _ = std::fs::write(layout_store_path(), s); }
+}
+
+impl GameUi {
+    fn new() -> Self {
+        let layouts: Vec<LayoutDef> = serde_json::from_str(include_str!("../assets/layouts.json")).unwrap_or_default();
+        let store = load_layout_store();
+        let initial = layouts.first().map(|l| l.grid.clone()).unwrap_or_else(|| vec!["".into(); 6]);
+        let layout_key = layouts.first().map(|l| format!("b:{}", l.id));
+        GameUi {
+            layouts, saved: store.saved, favs: store.favorites.into_iter().collect(),
+            engine: "xinghuo".into(), game_mode: "allies".into(),
+            seat_engines: ["player".into(), "fenghuo".into(), "xinghuo".into(), "liaoyuan".into()],
+            marks: HashMap::new(), ally_public: false,
+            setup_grid: initial.clone(), layout_key,
+            setup_cat: "进攻布局".into(), setup_subcat: "全部".into(), setup_sel: None,
+            mark_menu: None, view: None, selected: None, pending: None,
+            thinking: false, next_ai_at: None, ai_error: None,
+            last_started_engine: "xinghuo".into(), last_started_grid: initial,
+        }
+    }
+    fn engine_name(&self, key: &str) -> &'static str {
+        match key { "council" => "三军会商", "xinghuo" => "星火", "fenghuo" => "烽火", "liaoyuan" => "燎原", _ => "星火" }
+    }
+    fn category_tabs(&self) -> Vec<String> {
+        let mut v = vec!["全部".to_string(), "收藏".to_string(), "我的保存".to_string()];
+        for l in &self.layouts { if !v.contains(&l.category) { v.push(l.category.clone()); } }
+        v
+    }
+    fn all_layout_items(&self) -> Vec<LayoutItem> {
+        let mut all: Vec<LayoutItem> = self.layouts.iter().map(|l| LayoutItem {
+            key: format!("b:{}", l.id), name: l.name.clone(), category: l.category.clone(), desc: l.desc.clone(), grid: l.grid.clone(), saved_id: None
+        }).collect();
+        for sv in &self.saved {
+            all.push(LayoutItem { key: format!("s:{}", sv.id), name: sv.name.clone(), category: "我的保存".into(), desc: "玩家保存的布局".into(), grid: sv.grid.clone(), saved_id: Some(sv.id.clone()) });
+        }
+        all
+    }
+    fn layout_base_items(&self) -> Vec<LayoutItem> {
+        let all = self.all_layout_items();
+        match self.setup_cat.as_str() {
+            "全部" => all,
+            "收藏" => all.into_iter().filter(|it| self.favs.contains(&it.key)).collect(),
+            "我的保存" => all.into_iter().filter(|it| it.saved_id.is_some()).collect(),
+            cat => all.into_iter().filter(|it| it.saved_id.is_none() && it.category == cat).collect(),
+        }
+    }
+    fn subcategory_of(item: &LayoutItem, top_cat: &str) -> String {
+        if top_cat == "全部" { return item.category.clone(); }
+        match item.category.as_str() {
+            "进攻布局" | "防守布局" => {
+                if ["一", "二", "三", "四", "五"].iter().any(|x| item.name.ends_with(x)) { "前五套".into() } else { "后五套".into() }
+            }
+            "均衡布局" => {
+                if item.desc.contains("控") { "比赛·控盘".into() }
+                else if item.desc.contains("盘") { "比赛·盘面".into() }
+                else { "联手系列".into() }
+            }
+            "经典布局" => {
+                if item.desc.contains("左旗") { "左旗系列".into() } else { "右旗系列".into() }
+            }
+            "个性布局" => {
+                if item.name == "白羊座" || item.name == "金牛座" { "十二星座".into() } else { "经典自创".into() }
+            }
+            _ => "全部".into(),
+        }
+    }
+    fn subcategory_tabs(&self) -> Vec<String> {
+        let mut v = vec!["全部".to_string()];
+        for it in self.layout_base_items() {
+            let sub = Self::subcategory_of(&it, &self.setup_cat);
+            if sub != "全部" && !v.contains(&sub) { v.push(sub); }
+        }
+        v
+    }
+    fn layout_items(&self) -> Vec<LayoutItem> {
+        let base = self.layout_base_items();
+        let sub = self.setup_subcat.as_str();
+        if sub == "全部" || self.setup_cat == "收藏" || self.setup_cat == "我的保存" { return base; }
+        base.into_iter().filter(|it| Self::subcategory_of(it, &self.setup_cat) == sub).collect()
+    }
+    fn selected_name(&self) -> String {
+        if let Some(k) = &self.layout_key {
+            if let Some(it) = self.layouts.iter().find(|l| format!("b:{}", l.id) == *k) { return it.name.clone(); }
+            if let Some(sv) = self.saved.iter().find(|s| format!("s:{}", s.id) == *k) { return sv.name.clone(); }
+        }
+        "自定义布阵".into()
+    }
+    fn selected_category(&self) -> String {
+        if let Some(k) = &self.layout_key {
+            if let Some(it) = self.layouts.iter().find(|l| format!("b:{}", l.id) == *k) { return it.category.clone(); }
+            if self.saved.iter().any(|s| format!("s:{}", s.id) == *k) { return "我的保存".into(); }
+        }
+        "自定义".into()
+    }
+    fn save_current_layout(&mut self) -> Result<String, String> {
+        validate_layout_grid(&self.setup_grid)?;
+        if self.saved.len() >= 10 { return Err("最多保存 10 盘布局，请先删除一套再保存".into()); }
+        let ms = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis();
+        let id = format!("u{}", ms);
+        let name = format!("我的布局 {}", self.saved.len() + 1);
+        self.saved.push(SavedLayout { id: id.clone(), name: name.clone(), grid: self.setup_grid.clone() });
+        let key = format!("s:{}", id);
+        self.layout_key = Some(key.clone());
+        write_layout_store(&self.saved, &self.favs);
+        Ok(name)
+    }
+    fn delete_saved(&mut self, key: &str) {
+        let id = key.strip_prefix("s:").unwrap_or(key);
+        self.saved.retain(|s| s.id != id);
+        self.favs.remove(key);
+        write_layout_store(&self.saved, &self.favs);
+        if self.layout_key.as_deref() == Some(key) { self.layout_key = None; }
+    }
+    fn toggle_favorite(&mut self) {
+        let Some(key) = self.layout_key.clone() else { return; };
+        self.toggle_favorite_key(&key);
+    }
+    fn toggle_favorite_key(&mut self, key: &str) {
+        if self.favs.contains(key) { self.favs.remove(key); } else { self.favs.insert(key.to_string()); }
+        write_layout_store(&self.saved, &self.favs);
+    }
+}
+
 fn open_file_dialog(multi: bool) -> Vec<PathBuf> {
     #[cfg(windows)]
     {
-        let d = rfd::FileDialog::new().add_filter("军棋棋谱 (*.jqh, *.jgs)", &["jqh", "jgs", "JQH", "JGS"]).set_title("选择军棋棋谱");
+        let d = rfd::FileDialog::new().add_filter("军棋棋谱 (*.jqh, *.jgs, *.json)", &["jqh", "jgs", "json", "JQH", "JGS", "JSON"]).set_title("选择军棋棋谱");
         let r = if multi { d.pick_files() } else { d.pick_file().map(|p| vec![p]) };
         return r.unwrap_or_default();
     }
     #[cfg(not(windows))]
     { let _ = multi; vec![] }
+}
+
+fn save_text_file_dialog(default_name: &str, content: &str) -> bool {
+    #[cfg(windows)]
+    {
+        let path = rfd::FileDialog::new()
+            .set_file_name(default_name)
+            .add_filter("烽火棋谱 JSON (*.json)", &["json"])
+            .set_title("导出/分享棋谱文件")
+            .save_file();
+        if let Some(path) = path {
+            return std::fs::write(path, content.as_bytes()).is_ok();
+        }
+        false
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (default_name, content);
+        false
+    }
 }
 
 // ---------------- variation & engine jobs ----------------
@@ -104,7 +322,81 @@ struct PendingJob {
     auto_mode: bool,
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Modal { None, Switch, KeyTurns, Note, Help, About }
+enum Modal { None, Switch, KeyTurns, Note, Help, About, Rules, History }
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum AppMode { Replay, Game }
+
+#[derive(Clone, Debug, Deserialize)]
+struct LayoutDef { id: String, name: String, category: String, desc: String, grid: Vec<String> }
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct SavedLayout { id: String, name: String, grid: Vec<String> }
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+struct LayoutStoreFile { #[serde(default)] saved: Vec<SavedLayout>, #[serde(default)] favorites: Vec<String> }
+
+#[derive(Clone, Debug, Deserialize, Default)]
+struct GamePieceView {
+    id: i64, seat: i32, r: i32, c: i32,
+    #[serde(rename = "type")] typ: Option<i32>,
+    #[serde(default)] alive: bool, #[serde(default)] dead: bool,
+    #[serde(default, rename = "hasMoved")] has_moved: bool,
+}
+#[derive(Clone, Debug, Deserialize, Default)]
+struct GameLegal { fr: i32, fc: i32, tr: i32, tc: i32 }
+#[derive(Clone, Debug, Deserialize, Default)]
+struct GameLogRow {
+    #[serde(default)] no: u32, #[serde(default)] seat: i32,
+    #[serde(default)] fy: i32, #[serde(default)] fx: i32, #[serde(default)] ty: i32, #[serde(default)] tx: i32,
+    #[serde(default)] code: i32, #[serde(default)] atk: i32, #[serde(default)] def: i32,
+    #[serde(default, rename = "defSeat")] def_seat: Option<i32>,
+}
+#[derive(Clone, Debug, Deserialize, Default)]
+struct GameView {
+    #[serde(default)] phase: String,
+    #[serde(default, rename = "turnSeat")] turn_seat: i32,
+    #[serde(default, rename = "moveNo")] move_no: u32,
+    #[serde(default)] eliminated: [bool; 4],
+    #[serde(default)] over: bool,
+    #[serde(default)] draw: bool,
+    #[serde(default)] winners: Vec<i32>,
+    #[serde(default)] reason: String,
+    #[serde(default)] pieces: Vec<GamePieceView>,
+    #[serde(default)] legal: Vec<GameLegal>,
+    #[serde(default)] last: Option<GameLogRow>,
+    #[serde(default)] log: Vec<GameLogRow>,
+    #[serde(default, rename = "aiLabel")] ai_label: Option<String>,
+    #[serde(default)] spectator: bool,
+}
+
+struct GameUi {
+    layouts: Vec<LayoutDef>,
+    saved: Vec<SavedLayout>,
+    favs: HashSet<String>,
+    engine: String,
+    game_mode: String,
+    seat_engines: [String; 4],
+    marks: HashMap<i64, String>,
+    ally_public: bool,
+    setup_grid: Vec<String>,
+    layout_key: Option<String>,
+    setup_cat: String,
+    setup_subcat: String,
+    setup_sel: Option<(i32, i32)>,
+    mark_menu: Option<(i64, Pos2)>,
+    view: Option<GameView>,
+    selected: Option<(i32, i32)>,
+    pending: Option<(u64, String)>,
+    thinking: bool,
+    next_ai_at: Option<Instant>,
+    ai_error: Option<String>,
+    last_started_engine: String,
+    last_started_grid: Vec<String>,
+}
+
+#[derive(Clone)]
+struct LayoutItem { key: String, name: String, category: String, desc: String, grid: Vec<String>, saved_id: Option<String> }
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum FilterEnd { All, Finished, Partial }
 
@@ -269,6 +561,9 @@ fn analyze_hints(g: &Game) -> Vec<Hint> {
         }
         if good.is_none() {
             let ftg = legal_targets(after, m.seat, m.ty, m.tx);
+            let alive_mines = |target_seat: i32| {
+                after.pieces.iter().filter(|p| p.alive && !p.dead && p.seat == target_seat && p.typ == 11).count()
+            };
             let mut flag_n = 0; let mut threat_seats: HashSet<i32> = HashSet::new(); let mut other = 0;
             let mut flag_threat: HashSet<i32> = HashSet::new();
             for tv in &ftg {
@@ -278,7 +573,7 @@ fn analyze_hints(g: &Game) -> Vec<Hint> {
                 let (tb, _) = battle_outcome(mover.typ, Some(tpx.typ), tpx.seat);
                 let win = tb == 1 || tb == 4 || tb == 6 || (tb == 3 && (mover.typ == 10 || tpx.typ == 10));
                 if !win { continue; }
-                if tpx.typ == 12 { flag_threat.insert(tpx.seat); }
+                if tpx.typ == 12 && alive_mines(tpx.seat) == 0 { flag_threat.insert(tpx.seat); }
                 else if tpx.typ >= 1 && tpx.typ <= 3 { threat_seats.insert(tpx.seat); }
                 else { other += 1; }
             }
@@ -297,6 +592,9 @@ fn analyze_hints(g: &Game) -> Vec<Hint> {
 }
 
 pub struct ReplayApp {
+    mode: AppMode,
+    game_host: GameHost,
+    game: GameUi,
     games: Vec<Game>,
     current: Option<usize>,
     step: usize,
@@ -338,10 +636,18 @@ pub struct ReplayApp {
 impl ReplayApp {
     pub fn new(cc: &eframe::CreationContext<'_>, initial_files: Vec<String>) -> Self {
         setup_style(&cc.egui_ctx);
-        let tex_logo = None;
+        let tex_logo = {
+            let bytes = include_bytes!("../assets/icon.png");
+            image::load_from_memory(bytes).ok().map(|im| {
+                let rgba = im.to_rgba8(); let size = [rgba.width() as usize, rgba.height() as usize];
+                let ci = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
+                cc.egui_ctx.load_texture("logo", ci, TextureOptions::LINEAR)
+            })
+        };
         ensure_dirs();
         let mut games = load_library();
         let mut app = ReplayApp {
+            mode: AppMode::Replay, game_host: GameHost::start(), game: GameUi::new(),
             games: Vec::new(), current: None, step: 0, rot: 0, reveal: [false; 4], left_collapsed: false, right_collapsed: false,
             playing: false, play_anim: true, speed_idx: 3, speed_menu_open: false, next_play_at: Instant::now(), toast: None, modal: Modal::None, modal_clicked: None,
             search: String::new(), end_filter: FilterEnd::All, marks: HashSet::new(), var: None, engine_host: EngineHost::start(), pending: None,
@@ -356,7 +662,19 @@ impl ReplayApp {
             }
         }
         if app.current.is_none() && !app.games.is_empty() { app.select_game(0); }
+        if let Ok(txt) = std::fs::read_to_string(app_state_path()) {
+            if let Ok(st) = serde_json::from_str::<AppStateFile>(&txt) {
+                if st.mode == "game" { app.mode = AppMode::Game; app.modal = Modal::None; }
+                else if st.mode == "replay" { app.mode = AppMode::Replay; }
+            }
+        }
         app
+    }
+
+    fn save_app_state(&self) {
+        ensure_dirs();
+        let f = AppStateFile { mode: if self.mode == AppMode::Game { "game".into() } else { "replay".into() } };
+        if let Ok(txt) = serde_json::to_string_pretty(&f) { let _ = std::fs::write(app_state_path(), txt); }
     }
 
     fn toast(&mut self, s: impl Into<String>) { self.toast = Some((s.into(), Instant::now())); }
@@ -522,7 +840,9 @@ impl ReplayApp {
             self.toast(format!("{}引擎仅支持二人 60 格棋局，不能用于四国 129 格棋盘", name));
             return;
         }
-        let id = self.engine_host.submit(&st, seat, &self.var_engine, &mode, move_no);
+        let mut hist: Vec<Move> = game.moves[..v.base_step.min(game.moves.len())].to_vec();
+        hist.extend(v.moves.iter().cloned());
+        let id = self.engine_host.submit(&st, seat, &self.var_engine, &mode, move_no, &game.init, &hist);
         self.pending = Some(PendingJob { request_id: id, seat, auto_mode });
         match self.var.as_mut() { Some(v) => { v.thinking = true; v.selected = None; v.legal.clear(); v.auto_running = auto_mode; v.auto_stop = false; v.notice = if auto_mode { format!("辅助推演中：{} 正在思考…", SEAT_NAME[seat as usize]) } else { format!("{} 正在思考…", SEAT_NAME[seat as usize]) }; }, None => {} }
     }
@@ -666,23 +986,11 @@ fn load_library() -> Vec<Game> {
     items.into_iter().map(|(_, g)| g).collect()
 }
 
-fn load_zh_font() -> Option<Vec<u8>> {
-    let candidates = [
-        r"C:\Windows\Fonts\msyh.ttc",
-        r"C:\Windows\Fonts\msyh.ttf",
-        r"C:\Windows\Fonts\simhei.ttf",
-        r"C:\Windows\Fonts\simsun.ttc",
-    ];
-    candidates.iter().find_map(|p| std::fs::read(p).ok())
-}
-
 fn setup_style(ctx: &egui::Context) {
     let mut fonts = egui::FontDefinitions::default();
-    if let Some(bytes) = load_zh_font() {
-        fonts.font_data.insert("zh".to_owned(), egui::FontData::from_owned(bytes).into());
-        fonts.families.entry(egui::FontFamily::Proportional).or_default().insert(0, "zh".to_owned());
-        fonts.families.entry(egui::FontFamily::Monospace).or_default().push("zh".to_owned());
-    }
+    fonts.font_data.insert("zh".to_owned(), egui::FontData::from_static(include_bytes!("../assets/zh.ttf")).into());
+    fonts.families.entry(egui::FontFamily::Proportional).or_default().insert(0, "zh".to_owned());
+    fonts.families.entry(egui::FontFamily::Monospace).or_default().push("zh".to_owned());
     ctx.set_fonts(fonts);
     let mut style = (*ctx.style()).clone();
     style.visuals = egui::Visuals::light();
@@ -734,6 +1042,15 @@ fn step_pill(ui: &mut Ui, text: &str, w: f32, h: f32, compact: bool) -> egui::Re
     p.text(rect.center(), Align2::CENTER_CENTER, text, FontId::new(if compact { 11.0 } else { 13.0 }, egui::FontFamily::Proportional), C_GOLD_DARK);
     resp
 }
+fn flat_centered_button(ui: &mut Ui, text: &str, w: f32, h: f32, fill: Color32, fg: Color32, font_size: f32) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, h), Sense::click());
+    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+    let bg = if resp.hovered() { fill.gamma_multiply(1.12) } else { fill };
+    let p = ui.painter();
+    p.rect_filled(rect, CornerRadius::same(9), bg);
+    p.text(rect.center(), Align2::CENTER_CENTER, text, FontId::new(font_size, egui::FontFamily::Proportional), fg);
+    resp
+}
 fn label_pill(ui: &mut Ui, text: &str, bg: Color32, fg: Color32, size: f32) -> egui::Response {
     Frame::default().fill(bg).corner_radius(13).inner_margin(Margin::symmetric(10, 4)).show(ui, |ui| {
         ui.label(RichText::new(text).size(size).color(fg).strong())
@@ -749,76 +1066,264 @@ fn section_title(ui: &mut Ui, title: &str) {
 }
 
 impl eframe::App for ReplayApp {
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) { self.save_app_state(); }
+
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         let screen = ctx.screen_rect();
         self.compact = screen.width() < 1000.0 || screen.height() < 650.0;
-        // 处理拖入文件
-        let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().filter_map(|f| f.path.clone()).collect());
-        if !dropped.is_empty() { self.import_paths(dropped); }
+        if self.mode == AppMode::Replay {
+            // 处理拖入文件
+            let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().filter_map(|f| f.path.clone()).collect());
+            if !dropped.is_empty() { self.import_paths(dropped); }
 
-        if let Some(v) = self.var.as_mut() { v.human_seat = self.rot.rem_euclid(4); }
-        let game_opt = self.cur_game().cloned();
-        if let Some(g) = game_opt.as_ref() {
-            let need_auto = matches!(self.var.as_ref(), Some(v) if v.active && v.auto_running && !v.thinking && !v.ended && self.pending.is_none() && v.next_seat != v.human_seat);
-            if need_auto { self.start_engine_move(g, true); }
-        }
-
-        // 引擎结果
-        while let Some(res) = self.engine_host.try_recv() {
-            if let Some(g) = &game_opt { self.handle_engine_result(g, res); }
-        }
-        if self.pending.is_some() { ctx.request_repaint_after(Duration::from_millis(40)); }
-        if self.anim.is_some() { ctx.request_repaint_after(Duration::from_millis(16)); }
-
-        // 播放
-        if self.playing {
-            if self.var.is_some() { self.playing = false; }
-            else if let Some(g) = &game_opt {
-                let now = Instant::now();
-                if now >= self.next_play_at {
-                    if self.step < g.moves.len() {
-                        self.step += 1; self.scroll_to_step = Some(self.step);
-                        const SPEEDS: [f64; 6] = [0.25, 0.5, 0.75, 1.0, 2.0, 3.0];
-                        let ms = ((650.0 / SPEEDS[self.speed_idx.min(SPEEDS.len() - 1)]).round() as u64).max(120);
-                        self.begin_anim(g, self.step, (ms as f32) * 0.78);
-                        self.next_play_at = now + Duration::from_millis(ms);
-                    } else { self.playing = false; }
-                }
-                ctx.request_repaint_after(Duration::from_millis(30));
+            if let Some(v) = self.var.as_mut() { v.human_seat = self.rot.rem_euclid(4); }
+            let game_opt = self.cur_game().cloned();
+            if let Some(g) = game_opt.as_ref() {
+                let need_auto = matches!(self.var.as_ref(), Some(v) if v.active && v.auto_running && !v.thinking && !v.ended && self.pending.is_none() && v.next_seat != v.human_seat);
+                if need_auto { self.start_engine_move(g, true); }
             }
-        }
 
-        // 键盘快捷键
-        if self.modal == Modal::None {
-            let (space, left, right, home, end, rr) = ctx.input(|i| (
-                i.key_pressed(egui::Key::Space), i.key_pressed(egui::Key::ArrowLeft), i.key_pressed(egui::Key::ArrowRight),
-                i.key_pressed(egui::Key::Home), i.key_pressed(egui::Key::End), i.key_pressed(egui::Key::R)));
-            if let Some(g) = &game_opt {
-                if self.var.is_none() {
-                    if left { self.step_prev(g); }
-                    if right { self.step_next(g); }
-                    if home { self.step = 0; self.scroll_to_step = Some(0); }
-                    if end { self.step = g.moves.len(); self.scroll_to_step = Some(self.step); }
-                    if space { self.playing = !self.playing; self.next_play_at = Instant::now(); }
+            // 引擎结果
+            while let Some(res) = self.engine_host.try_recv() {
+                if let Some(g) = &game_opt { self.handle_engine_result(g, res); }
+            }
+            if self.pending.is_some() { ctx.request_repaint_after(Duration::from_millis(40)); }
+            if self.anim.is_some() { ctx.request_repaint_after(Duration::from_millis(16)); }
+
+            // 播放
+            if self.playing {
+                if self.var.is_some() { self.playing = false; }
+                else if let Some(g) = &game_opt {
+                    let now = Instant::now();
+                    if now >= self.next_play_at {
+                        if self.step < g.moves.len() {
+                            self.step += 1; self.scroll_to_step = Some(self.step);
+                            const SPEEDS: [f64; 6] = [0.25, 0.5, 0.75, 1.0, 2.0, 3.0];
+                            let ms = ((650.0 / SPEEDS[self.speed_idx.min(SPEEDS.len() - 1)]).round() as u64).max(120);
+                            self.begin_anim(g, self.step, (ms as f32) * 0.78);
+                            self.next_play_at = now + Duration::from_millis(ms);
+                        } else { self.playing = false; }
+                    }
+                    ctx.request_repaint_after(Duration::from_millis(30));
                 }
             }
-            if rr { self.rot = (self.rot + 1) % 4; }
+
+            // 键盘快捷键
+            if self.modal == Modal::None {
+                let (space, left, right, home, end, rr) = ctx.input(|i| (
+                    i.key_pressed(egui::Key::Space), i.key_pressed(egui::Key::ArrowLeft), i.key_pressed(egui::Key::ArrowRight),
+                    i.key_pressed(egui::Key::Home), i.key_pressed(egui::Key::End), i.key_pressed(egui::Key::R)));
+                if let Some(g) = &game_opt {
+                    if self.var.is_none() {
+                        if left { self.step_prev(g); }
+                        if right { self.step_next(g); }
+                        if home { self.step = 0; self.scroll_to_step = Some(0); }
+                        if end { self.step = g.moves.len(); self.scroll_to_step = Some(self.step); }
+                        if space { self.playing = !self.playing; self.next_play_at = Instant::now(); }
+                    }
+                }
+                if rr { self.rot = (self.rot + 1) % 4; }
+            }
+        } else {
+            while let Some(res) = self.game_host.try_recv() { self.handle_game_host_result(res); }
+            self.tick_game_ai(ctx);
         }
 
-        self.draw_top(ctx, game_opt.as_ref());
+        let replay_game = if self.mode == AppMode::Replay { self.cur_game().cloned() } else { None };
+        self.draw_top(ctx, replay_game.as_ref());
 
         egui::CentralPanel::default().frame(Frame::default().fill(C_BG).inner_margin(Margin::same(0))).show(ctx, |ui| {
             let full = ui.available_rect_before_wrap();
-            self.draw_main(ui, full, game_opt.as_ref(), ctx);
+            if self.mode == AppMode::Game { self.draw_game_main(ui, full, ctx); }
+            else { self.draw_main(ui, full, replay_game.as_ref(), ctx); }
         });
 
-        self.draw_modals(ctx, game_opt.as_ref());
-        self.draw_cas_menu(ctx, game_opt.as_ref());
+        if self.mode == AppMode::Game {
+            if self.modal == Modal::About { self.modal_about(ctx); }
+            else if self.modal == Modal::Rules { self.modal_rules(ctx); }
+            else if self.modal == Modal::History { self.modal_history(ctx); }
+            if self.modal == Modal::None { self.draw_mark_menu(ctx); }
+        } else {
+            self.draw_modals(ctx, replay_game.as_ref());
+            self.draw_cas_menu(ctx, replay_game.as_ref());
+        }
         self.draw_toast(ctx);
     }
 }
 
 impl ReplayApp {
+    fn handle_game_host_result(&mut self, res: GameResult) {
+        let Some((pid, tag)) = self.game.pending.clone() else { return; };
+        if pid != res.request_id { return; }
+        self.game.pending = None; self.game.thinking = false;
+        if tag == "export-file" {
+            match res.result {
+                Ok(json) => {
+                    let over = serde_json::from_str::<Value>(&json).ok()
+                        .and_then(|v| v.get("end").and_then(|e| e.get("kind")).and_then(|k| k.as_str()).map(|s| s != "playing"))
+                        .unwrap_or(false);
+                    let prefix = if over { "终局" } else { "进行中诊断" };
+                    let ts = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
+                    let default_name = format!("烽火军棋_{}_{}.fhgame.json", prefix, ts);
+                    if save_text_file_dialog(&default_name, &json) {
+                        self.toast("棋谱文件已导出；未终局文件含完整布阵，请勿发给对手");
+                    } else {
+                        self.toast("已取消导出");
+                    }
+                }
+                Err(e) => self.toast(format!("导出棋谱失败：{}", e)),
+            }
+            return;
+        }
+        if tag == "export" {
+            match res.result {
+                Ok(json) => match serde_json::from_str::<Game>(&json) {
+                    Ok(mut g) => {
+                        let ts = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis();
+                        g.key = format!("session-{}", ts);
+                        self.games.push(g);
+                        let idx = self.games.len() - 1;
+                        self.select_game(idx);
+                        let n = self.games[idx].moves.len();
+                        self.step = n; self.scroll_to_step = Some(n); self.playing = false; self.var = None;
+                        self.anim = None; self.cas_menu = None; self.cas_hold = None; self.pending = None;
+                        self.mode = AppMode::Replay; self.modal = Modal::None;
+                        self.save_app_state();
+                        self.toast(format!("已切换到复盘页面，共 {} 手；可逐步查看与推演", n));
+                    }
+                    Err(e) => self.toast(format!("复盘棋谱解析失败：{}", e)),
+                },
+                Err(e) => self.toast(format!("生成复盘棋谱失败：{}", e)),
+            }
+            return;
+        }
+        match res.result {
+            Ok(json) => match serde_json::from_str::<GameView>(&json) {
+                Ok(v) => {
+                    let prev_over = self.game.view.as_ref().map(|x| x.over).unwrap_or(false);
+                    let newly_over = v.over && !prev_over;
+                    self.game.view = Some(v.clone());
+                    self.game.selected = None;
+                    self.game.ai_error = None;
+                    if tag == "new" {
+                        self.game.last_started_engine = self.game.engine.clone();
+                        self.game.last_started_grid = self.game.setup_grid.clone();
+                    }
+                    if let Some(lbl) = &v.ai_label { self.toast(format!("{} 已走一步", lbl)); }
+                    if tag == "end" { self.toast("已按你的意见结束对局，可点“复盘”查看整局".to_string()); }
+                    else if newly_over { self.toast(format!("对局结束：{}", game_result_title(&v))); }
+                    else if v.phase == "play" && (v.turn_seat != 0 || v.eliminated[0]) {
+                        self.game.next_ai_at = Some(Instant::now() + Duration::from_millis(if tag == "new" { 520 } else { 220 }));
+                    } else { self.game.next_ai_at = None; }
+                }
+                Err(e) => { self.game.ai_error = Some(format!("返回解析失败：{}", e)); self.toast(format!("对局返回解析失败：{}", e)); }
+            },
+            Err(e) => {
+                if tag == "ai" { self.game.ai_error = Some(e.clone()); self.game.next_ai_at = None; }
+                self.toast(format!("对局操作失败：{}", e));
+            }
+        }
+    }
+
+    fn tick_game_ai(&mut self, ctx: &egui::Context) {
+        if self.game.pending.is_some() { ctx.request_repaint_after(Duration::from_millis(40)); return; }
+        if self.game.ai_error.is_some() { return; }
+        let Some(v) = self.game.view.clone() else { return; };
+        if v.phase != "play" || v.over { return; }
+        if v.turn_seat == 0 && !v.eliminated[0] { return; }
+        let due = self.game.next_ai_at.unwrap_or_else(Instant::now);
+        if Instant::now() < due { ctx.request_repaint_after(Duration::from_millis(30)); return; }
+        self.start_game_ai();
+        ctx.request_repaint_after(Duration::from_millis(30));
+    }
+
+    fn start_game_ai(&mut self) {
+        if self.game.pending.is_some() { return; }
+        let turn = self.game.view.as_ref().map(|v| v.turn_seat.clamp(0, 3) as usize).unwrap_or(1);
+        let eng = self.game.seat_engines[turn].clone();
+        let req = serde_json::json!({"cmd": "ai", "engine": eng});
+        let id = self.game_host.submit(&req);
+        self.game.pending = Some((id, "ai".into()));
+        self.game.thinking = true; self.game.next_ai_at = None; self.game.ai_error = None;
+    }
+
+    fn start_game_new(&mut self) {
+        if self.game.pending.is_some() { return; }
+        if let Err(e) = validate_layout_grid(&self.game.setup_grid) { self.toast(format!("当前布阵不合法：{}", e)); return; }
+        let seed = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
+        // 开局随机把烽火、星火、燎原三个不同引擎分给三个 AI 座位（1/3 对手、2 队友或乱世对手）
+        let mut pool = vec!["fenghuo".to_string(), "xinghuo".to_string(), "liaoyuan".to_string()];
+        let mut x = (seed ^ (seed >> 17)) as u32 | 1;
+        for i in (1..pool.len()).rev() {
+            x = x.wrapping_mul(1664525).wrapping_add(1013904223);
+            let j = (x as usize) % (i + 1);
+            pool.swap(i, j);
+        }
+        self.game.seat_engines[0] = "player".into();
+        for i in 0..3 { self.game.seat_engines[i + 1] = pool[i].clone(); }
+        let engines = serde_json::json!({"1": self.game.seat_engines[1], "2": self.game.seat_engines[2], "3": self.game.seat_engines[3]});
+        let req = serde_json::json!({
+            "cmd": "new", "engine": self.game.seat_engines[1],
+            "engines": engines, "mode": self.game.game_mode, "allyPublic": self.game.ally_public,
+            "setup": setup_map_from_grid(&self.game.setup_grid), "seed": seed
+        });
+        let id = self.game_host.submit(&req);
+        self.game.marks.clear();
+        self.game.mark_menu = None;
+        self.game.pending = Some((id, "new".into()));
+        self.game.thinking = false; self.game.next_ai_at = None; self.game.ai_error = None;
+        self.game.selected = None; self.game.setup_sel = None; self.game.view = None;
+    }
+
+    fn submit_game_move(&mut self, fr: i32, fc: i32, tr: i32, tc: i32) {
+        if self.game.pending.is_some() { return; }
+        let req = serde_json::json!({"cmd": "move", "from": {"r": fr, "c": fc}, "to": {"r": tr, "c": tc}});
+        let id = self.game_host.submit(&req);
+        self.game.pending = Some((id, "move".into()));
+        self.game.thinking = true; self.game.selected = None; self.game.ai_error = None;
+    }
+
+    fn resign_game(&mut self) {
+        if self.game.pending.is_some() { return; }
+        let id = self.game_host.submit(&serde_json::json!({"cmd": "resign"}));
+        self.game.pending = Some((id, "resign".into()));
+    }
+
+    fn draw_game(&mut self) {
+        if self.game.pending.is_some() { return; }
+        let id = self.game_host.submit(&serde_json::json!({"cmd": "draw"}));
+        self.game.pending = Some((id, "draw".into()));
+    }
+
+    fn end_game(&mut self) {
+        // 玩家意见优先：即使 AI 正在思考/落子，也立即排队终止；旧请求结果会被新 pending 忽略
+        let id = self.game_host.submit(&serde_json::json!({"cmd": "end"}));
+        self.game.pending = Some((id, "end".into()));
+        self.game.thinking = false;
+        self.game.next_ai_at = None;
+        self.game.ai_error = None;
+        self.game.selected = None;
+        self.game.mark_menu = None;
+    }
+
+    fn review_game(&mut self) {
+        if self.game.pending.is_some() { return; }
+        let over = self.game.view.as_ref().map(|v| v.over).unwrap_or(false);
+        if !over { self.toast("对局结束后才能复盘；对局中不提前亮牌"); return; }
+        let id = self.game_host.submit(&serde_json::json!({"cmd": "export"}));
+        self.game.pending = Some((id, "export".into()));
+        self.game.mark_menu = None;
+    }
+
+    fn export_game_file(&mut self) {
+        if self.game.pending.is_some() { return; }
+        if self.game.view.is_none() { self.toast("还没有开始对局，无法导出"); return; }
+        let id = self.game_host.submit(&serde_json::json!({"cmd": "export"}));
+        self.game.pending = Some((id, "export-file".into()));
+        self.game.mark_menu = None;
+        self.toast("正在生成棋谱文件…");
+    }
+
     fn draw_top(&mut self, ctx: &egui::Context, game: Option<&Game>) {
         let panel = egui::TopBottomPanel::top("topbar").exact_height(72.0)
             .frame(Frame::default().fill(C_TOP).inner_margin(Margin::symmetric(16, 0))).show_separator_line(false);
@@ -826,11 +1331,12 @@ impl ReplayApp {
             let rect = ui.max_rect();
             ui.painter().line_segment([Pos2::new(rect.left(), rect.bottom() - 0.5), Pos2::new(rect.right(), rect.bottom() - 0.5)], Stroke::new(1.0, C_LINE));
             let compact = self.compact;
+            let in_game = self.mode == AppMode::Game;
             ui.horizontal(|ui| {
                 ui.set_min_height(72.0);
                 let left_w = (ui.available_width() - if compact { 310.0 } else { 390.0 }).max(150.0);
                 ui.allocate_ui_with_layout(Vec2::new(left_w, 72.0), Layout::left_to_right(Align::Center), |ui| {
-                    // 品牌区：图标、标题、金色标签、副标题整体以 72px 顶栏中心线为轴垂直居中
+                    // 品牌区：图标、标题、金色标签、模式切换按钮、副标题整体以 72px 顶栏中心线为轴垂直居中
                     let brand = ui.max_rect();
                     let p = ui.painter().clone();
                     let cy = brand.center().y;
@@ -840,7 +1346,6 @@ impl ReplayApp {
                         .on_hover_cursor(egui::CursorIcon::PointingHand)
                         .on_hover_text("关于烽火复盘");
                     let radius = if compact { 8 } else { 10 };
-                    // 悬停时轻描金环，提示可点击查看关于
                     if logo_resp.hovered() {
                         p.rect_filled(logo_rect.expand(2.0), CornerRadius::same(radius + 1), C_GOLD);
                     }
@@ -851,14 +1356,16 @@ impl ReplayApp {
                     } else {
                         p.text(inner.center(), Align2::CENTER_CENTER, "烽火", FontId::new(if compact { 10.0 } else { 12.0 }, egui::FontFamily::Proportional), C_GOLD);
                     }
-                    if logo_resp.clicked() {
-                        self.modal = Modal::About;
-                    }
+                    if logo_resp.clicked() { self.modal = Modal::About; }
 
                     let text_x = logo_rect.right() + if compact { 8.0 } else { 12.0 };
                     let title_font = FontId::new(if compact { 20.0 } else { 24.0 }, egui::FontFamily::Proportional);
                     let title_galley = p.layout_no_wrap("烽火复盘".to_string(), title_font, C_INK);
-                    let sub_txt = if compact {
+                    let eng_name = self.game.engine_name(&self.game.engine);
+                    let sub_txt = if in_game {
+                        if compact { format!("单机四国 · 你执橙方 · {}", eng_name) }
+                        else { format!("单机四国 · 你执橙方 · {} · 桌面高算力", eng_name) }
+                    } else if compact {
                         match (game, self.var.as_ref().filter(|v| v.active)) {
                             (Some(g), None) => format!("{} · {} 条记录", g.title, g.move_total),
                             (Some(g), Some(v)) => format!("{} · 推演乾坤 · 基准第 {} 步", g.title, v.base_step),
@@ -872,7 +1379,6 @@ impl ReplayApp {
                         }
                     };
                     let sub_galley = p.layout_no_wrap(sub_txt, FontId::new(if compact { 9.5 } else { 11.0 }, egui::FontFamily::Proportional), C_MUTED);
-                    // 标题与副标题作为一个整体，几何中心对齐顶栏中心线
                     let line_gap = if compact { 0.0 } else { 1.0 };
                     let total_h = title_galley.size().y + line_gap + sub_galley.size().y;
                     let top_y = cy - total_h / 2.0;
@@ -881,7 +1387,7 @@ impl ReplayApp {
                     let tp = p.with_clip_rect(clip_rect);
                     tp.galley(Pos2::new(text_x, top_y), title_galley.clone(), C_INK);
 
-                    // 金色「四国军棋」标签与标题行垂直居中对齐
+                    // 金色「四国军棋」标签
                     let badge_txt = "四国军棋";
                     let badge_size = if compact { 9.5 } else { 10.5 };
                     let badge_galley = tp.layout_no_wrap(badge_txt.to_string(), FontId::new(badge_size, egui::FontFamily::Proportional), C_GOLD_DARK);
@@ -896,31 +1402,86 @@ impl ReplayApp {
                     tp.rect_filled(pill_rect, CornerRadius::same((pill_h / 2.0) as u8), C_GOLD_LIGHT);
                     tp.galley(Pos2::new(pill_rect.left() + pad_x, title_cy - badge_galley.size().y / 2.0), badge_galley, C_GOLD_DARK);
 
+                    // 标题旁的模式切换按钮：复盘 ⇄ 下棋
+                    let sw_txt = if in_game { "复盘" } else { "下棋" };
+                    let sw_font = if compact { 10.8 } else { 11.8 };
+                    let swg = tp.layout_no_wrap(sw_txt.to_string(), FontId::new(sw_font, egui::FontFamily::Proportional), C_GOLD_DARK);
+                    let sw_pad = if compact { 8.0 } else { 10.0 };
+                    let sw_h = if compact { 20.0 } else { 24.0 };
+                    let sw_w = swg.size().x + sw_pad * 2.0;
+                    let sw_rect = Rect::from_center_size(Pos2::new(pill_rect.right() + if compact { 5.0 } else { 7.0 } + sw_w / 2.0, title_cy), Vec2::new(sw_w, sw_h));
+                    let sw_resp = ui.interact(sw_rect, egui::Id::new("mode_switch"), Sense::click())
+                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                        .on_hover_text(if in_game { "返回复盘模式" } else { "切换到单机四国对局" });
+                    let sw_fill = if sw_resp.hovered() { Color32::from_rgb(247, 232, 200) } else { Color32::from_rgb(255, 251, 242) };
+                    tp.rect_filled(sw_rect, CornerRadius::same((sw_h / 2.0) as u8), sw_fill);
+                    tp.rect_stroke(sw_rect, CornerRadius::same((sw_h / 2.0) as u8), Stroke::new(1.0, if sw_resp.hovered() { C_ORANGE } else { C_GOLD }), StrokeKind::Inside);
+                    tp.galley(Pos2::new(sw_rect.center().x - swg.size().x / 2.0, title_cy - swg.size().y / 2.0), swg, C_GOLD_DARK);
+                    if sw_resp.clicked() {
+                        if self.mode == AppMode::Replay {
+                            self.mode = AppMode::Game; self.modal = Modal::None;
+                            if self.game.view.is_none() && self.game.pending.is_none() { self.game.setup_sel = None; }
+                        } else {
+                            self.mode = AppMode::Replay; self.modal = Modal::None;
+                        }
+                        self.save_app_state();
+                    }
+
                     tp.galley(Pos2::new(text_x, top_y + title_galley.size().y + line_gap), sub_galley, C_MUTED);
                 });
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let h = if compact { 28.0 } else { 32.0 };
-                    let step_txt = if let Some(v) = self.var.as_ref().filter(|v| v.active) { format!("推演·第{}手", v.moves.len()) } else { format!("第 {} 步", self.step) };
-                    step_pill(ui, &step_txt, if compact { 74.0 } else { 92.0 }, h, compact);
-                    ui.add_space(2.0);
-                    if soft_button_sized(ui, if compact { "导入" } else { "批量导入" }, if compact { 54.0 } else { 82.0 }, h).clicked() {
-                        let files = open_file_dialog(true); if !files.is_empty() { self.import_paths(files); }
-                    }
-                    let all_revealed = self.reveal.iter().all(|&x| x);
-                    if soft_button_sized(ui, if all_revealed { "隐藏军衔" } else { "显示军衔" }, if compact { 70.0 } else { 86.0 }, h).clicked() {
-                        let v = !all_revealed; self.reveal = [v, v, v, v];
-                    }
-                    ui.add_space(2.0);
-                    let n = self.games.len();
-                    let btxt = if compact { format!("切换棋谱 {}", n) } else { format!("☰  切换棋谱  {}", n) };
-                    if ui.add_sized([if compact { 92.0 } else { 132.0 }, h], egui::Button::new(RichText::new(btxt).size(if compact { 11.0 } else { 13.0 }).color(Color32::WHITE)).fill(C_NAVY).corner_radius(16)).clicked() {
-                        self.modal = Modal::Switch; self.search.clear();
+                    if in_game {
+                        let view = self.game.view.clone();
+                        let phase_txt = match view.as_ref() {
+                            None => "布阵中".to_string(),
+                            Some(v) if v.over => "已结束".to_string(),
+                            Some(v) => format!("第 {} 手", v.move_no),
+                        };
+                        step_pill(ui, &phase_txt, if compact { 74.0 } else { 92.0 }, h, compact);
+                        ui.add_space(2.0);
+                        if soft_button_sized(ui, if compact { "规则" } else { "游戏规则" }, if compact { 50.0 } else { 78.0 }, h).clicked() { self.modal = Modal::Rules; }
+                        ui.add_space(2.0);
+                        if soft_button_sized(ui, if compact { "历史" } else { "历史对局" }, if compact { 50.0 } else { 78.0 }, h).clicked() { self.modal = Modal::History; }
+                        ui.add_space(2.0);
+                        if view.is_some() {
+                            if soft_button_sized(ui, "保存", if compact { 44.0 } else { 56.0 }, h).clicked() { self.save_game_snapshot(); }
+                            ui.add_space(2.0);
+                            if soft_button_sized(ui, "复盘", if compact { 44.0 } else { 56.0 }, h).clicked() {
+                                let over = view.as_ref().map(|v| v.over).unwrap_or(false);
+                                if over { self.review_game(); } else { self.toast("对局结束后点复盘可查看双方全部棋子；当前进度不亮牌"); }
+                            }
+                            ui.add_space(2.0);
+                            if soft_button_sized(ui, if compact { "布阵" } else { "返回布阵" }, if compact { 54.0 } else { 82.0 }, h).clicked() {
+                                if self.game.pending.is_some() { self.toast("请等待当前走子或 AI 思考结束"); }
+                                else { self.game.view = None; self.game.selected = None; self.game.next_ai_at = None; self.game.ai_error = None; }
+                            }
+                        }
+                    } else {
+                        let step_txt = if let Some(v) = self.var.as_ref().filter(|v| v.active) { format!("推演·第{}手", v.moves.len()) } else { format!("第 {} 步", self.step) };
+                        step_pill(ui, &step_txt, if compact { 74.0 } else { 92.0 }, h, compact);
+                        ui.add_space(2.0);
+                        if soft_button_sized(ui, if compact { "导入" } else { "批量导入" }, if compact { 54.0 } else { 82.0 }, h).clicked() {
+                            let files = open_file_dialog(true); if !files.is_empty() { self.import_paths(files); }
+                        }
+                        let all_revealed = self.reveal.iter().all(|&x| x);
+                        if soft_button_sized(ui, if all_revealed { "隐藏军衔" } else { "显示军衔" }, if compact { 70.0 } else { 86.0 }, h).clicked() {
+                            let v = !all_revealed; self.reveal = [v, v, v, v];
+                        }
+                        ui.add_space(2.0);
+                        let n = self.games.len();
+                        let btxt = if compact { format!("切换棋谱 {}", n) } else { format!("☰  切换棋谱  {}", n) };
+                        if ui.add_sized([if compact { 92.0 } else { 132.0 }, h], egui::Button::new(RichText::new(btxt).size(if compact { 11.0 } else { 13.0 }).color(Color32::WHITE)).fill(C_NAVY).corner_radius(16)).clicked() {
+                            self.modal = Modal::Switch; self.search.clear();
+                        }
                     }
                 });
             });
         });
     }
+}
 
+impl ReplayApp {
     fn draw_main(&mut self, ui: &mut Ui, full: Rect, game: Option<&Game>, ctx: &egui::Context) {
         let pad = if self.compact { 8.0 } else { 12.0 };
         let gap = if self.compact { 6.0 } else { 8.0 };
@@ -1095,6 +1656,23 @@ fn rot_xy(mut x: f64, mut y: f64, rot: i32) -> (f64, f64) {
     for _ in 0..rot.rem_euclid(4) { let nx = CXD - (y - CYD); let ny = CYD + (x - CXD); x = nx; y = ny; }
     (x, y)
 }
+fn paint_rail_edge(p: &egui::Painter, s: Pos2, e: Pos2, center: Pos2, width: f32, color: Color32, curved: bool) {
+    if !curved { p.line_segment([s, e], Stroke::new(width, color)); return; }
+    let chord = e - s; let len = chord.length();
+    if len < 1.0 { return; }
+    let mid = s + chord * 0.5;
+    let perp = Vec2::new(-chord.y, chord.x) / len;
+    let bulge = len * 0.4142;
+    let c1 = mid + perp * bulge; let c2 = mid - perp * bulge;
+    let ctrl = if (c1 - center).length_sq() > (c2 - center).length_sq() { c1 } else { c2 };
+    let mut prev = s;
+    for i in 1..=20 {
+        let t = i as f32 / 20.0; let mt = 1.0 - t;
+        let q = Pos2::new(mt * mt * s.x + 2.0 * mt * t * ctrl.x + t * t * e.x, mt * mt * s.y + 2.0 * mt * t * ctrl.y + t * t * e.y);
+        p.line_segment([prev, q], Stroke::new(width, color)); prev = q;
+    }
+}
+
 fn dashed_circle(p: &egui::Painter, c: Pos2, r: f32, color: Color32, width: f32, dash: f32) {
     let n = 18; let step = std::f32::consts::TAU / n as f32;
     let frac = (dash / (std::f32::consts::PI * r * 2.0 / n as f32)).clamp(0.2, 0.9);
@@ -1211,7 +1789,11 @@ impl ReplayApp {
         for k in 0..289usize {
             let Some(n) = model.node(k) else { continue };
             let a = pt(n.r, n.c);
-            for &nb in &n.rails { if nb > k { if let Some(n2) = model.node(nb) { p.line_segment([a, pt(n2.r, n2.c)], Stroke::new((3.0 * scale).max(1.4), rail_col)); } } }
+            for &nb in &n.rails { if nb > k { if let Some(n2) = model.node(nb) {
+                let b = pt(n2.r, n2.c);
+                // 与复盘页/标准 board4p 拓扑一致：斜向切角也是直线铁路，不画圆弧。
+                paint_rail_edge(&p, a, b, pt(9, 9), (3.0 * scale).max(1.4), rail_col, false);
+            } } }
         }
 
         // 4) 点位：兵站 / 九宫点 / 行营 / 大本营
@@ -1776,7 +2358,7 @@ impl ReplayApp {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 5.0;
                 ui.label(RichText::new("引擎").size(if self.compact { 10.0 } else { 11.0 }).color(Color32::from_rgb(190, 198, 214)));
-                let names = [("council", "三军"), ("fenghuo", "烽火"), ("xinghuo", "星火"), ("liaoyuan", "燎原"), ("qianchen", "前尘 · 二人60格"), ("acg", "ACG · 二人60格")];
+                let names = [("council", "三军"), ("fenghuo", "烽火"), ("xinghuo", "星火"), ("liaoyuan", "燎原")];
                 let cur_name = names.iter().find(|(k, _)| *k == self.var_engine).map(|(_, n)| *n).unwrap_or("三军");
                 let btn = egui::Button::new(RichText::new(cur_name).size(if self.compact { 10.0 } else { 11.0 }).color(C_INK)).fill(Color32::WHITE).stroke(Stroke::new(1.0, C_LINE)).corner_radius(7).min_size(Vec2::new(if self.compact { 108.0 } else { 128.0 }, if self.compact { 22.0 } else { 25.0 }));
                 let resp = ui.add(btn);
@@ -1813,11 +2395,7 @@ impl ReplayApp {
                     else if ctx.input(|i| i.pointer.any_pressed()) && !ar.response.rect.contains(ptr) && !anchor.contains(ptr) { self.engine_menu_open = false; }
                 }
             });
-            if self.var_engine == "qianchen" {
-                ui.label(RichText::new("提示：前尘内核为二人 60 格，四国 129 格时会被拦截").size(9.0).color(Color32::from_rgb(240, 185, 110)));
-            } else if self.var_engine == "acg" {
-                ui.label(RichText::new("提示：ACG 内核仅支持二人 60 格").size(9.0).color(Color32::from_rgb(240, 185, 110)));
-            }
+
         });
     }
 }
@@ -1829,7 +2407,7 @@ impl ReplayApp {
             Modal::KeyTurns => self.modal_key_turns(ctx),
             Modal::Note => { let _ = game; self.modal_note(ctx); }
             Modal::About => self.modal_about(ctx),
-            Modal::None | Modal::Help => {}
+            Modal::None | Modal::Help | Modal::Rules | Modal::History => {}
         }
     }
 
@@ -1986,6 +2564,158 @@ impl ReplayApp {
         else if !open { self.modal = Modal::None; }
     }
 
+    fn save_game_snapshot(&mut self) {
+        let Some(v) = self.game.view.clone() else { self.toast("还没有开始对局，无法保存"); return; };
+        let dir = data_dir().join("saved_games");
+        if let Err(e) = std::fs::create_dir_all(&dir) { self.toast(format!("创建棋谱库失败：{}", e)); return; }
+        let ts = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis();
+        let path = dir.join(format!("对局_{}.json", ts));
+        let snap = serde_json::json!({
+            "saved_at": ts, "mode": self.game.game_mode, "engines": self.game.seat_engines,
+            "move_no": v.move_no, "over": v.over, "setup": self.game.setup_grid,
+            "log": v.log.iter().map(|r| format!("{} {}", r.no, friendly_game_move(r))).collect::<Vec<_>>()
+        });
+        match std::fs::write(&path, snap.to_string()) {
+            Ok(_) => self.toast(format!("已保存到棋谱库：{}", path.file_name().and_then(|x| x.to_str()).unwrap_or("对局"))),
+            Err(e) => self.toast(format!("保存失败：{}", e)),
+        }
+    }
+
+    fn draw_mark_menu(&mut self, ctx: &egui::Context) {
+        let Some((pid, pos)) = self.game.mark_menu else { return; };
+        let screen = ctx.screen_rect();
+        let w = 246.0; let h = 190.0;
+        let px = pos.x.min(screen.right() - w - 8.0).max(screen.left() + 8.0);
+        let py = pos.y.min(screen.bottom() - h - 8.0).max(screen.top() + 8.0);
+        let mut chosen: Option<Option<String>> = None;
+        let mut close = false;
+        let area = egui::Area::new(egui::Id::new("game_mark_menu"))
+            .order(egui::Order::Foreground).fixed_pos(Pos2::new(px, py)).show(ctx, |ui| {
+                Frame::popup(&ctx.style()).fill(C_PANEL).stroke(Stroke::new(1.0, C_LINE)).corner_radius(12).inner_margin(Margin::same(10)).show(ui, |ui| {
+                    ui.set_width(w - 20.0);
+                    ui.label(RichText::new("标记这枚棋子").size(13.5).strong().color(C_INK));
+                    ui.label(RichText::new("仅本地显示，不影响走棋").size(9.5).color(C_MUTED));
+                    ui.add_space(3.0);
+                    const OPTIONS: [&str; 13] = ["师", "军", "司", "旅", "团", "营", "连", "排", "炸", "雷", "工", "旗", "?"];
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing = Vec2::new(5.0, 5.0);
+                        for opt in OPTIONS {
+                            let cur = self.game.marks.get(&pid).map(|x| x.as_str()) == Some(opt);
+                            let b = egui::Button::new(RichText::new(opt).size(12.0).color(if cur { Color32::WHITE } else { C_INK }))
+                                .fill(if cur { C_NAVY } else { C_SOFT }).stroke(Stroke::new(1.0, if cur { C_NAVY } else { C_LINE })).corner_radius(7)
+                                .min_size(Vec2::new(38.0, 28.0));
+                            if ui.add(b).clicked() { chosen = Some(Some(opt.to_string())); }
+                        }
+                    });
+                    ui.add_space(4.0);
+                    ui.horizontal(|ui| {
+                        if flat_centered_button(ui, "清除标记", 88.0, 28.0, Color32::from_rgb(252, 236, 233), C_RED, 11.5).clicked() { chosen = Some(None); }
+                        if flat_centered_button(ui, "取消", 56.0, 28.0, C_SOFT, C_INK, 11.5).clicked() { close = true; }
+                    });
+                });
+            });
+        let ptr = ctx.pointer_latest_pos().unwrap_or(Pos2::ZERO);
+        let clicked_out = ctx.input(|i| i.pointer.any_click()) && !area.response.rect.contains(ptr);
+        if let Some(c) = chosen {
+            match c {
+                Some(m) => { self.game.marks.insert(pid, m.clone()); self.toast(format!("已标记为「{}」", m)); }
+                None => { self.game.marks.remove(&pid); self.toast("已清除该棋子标记"); }
+            }
+            self.game.mark_menu = None;
+        } else if close || clicked_out {
+            self.game.mark_menu = None;
+        }
+    }
+
+    fn modal_rules(&mut self, ctx: &egui::Context) {
+        let mut open = true;
+        let mut ally = self.game.ally_public;
+        let screen = ctx.screen_rect();
+        let w: f32 = 780.0_f32.min(screen.width() - 60.0).max(620.0);
+        let h: f32 = 705.0_f32.min(screen.height() - 50.0).max(460.0);
+        let scroll_h = (h - 165.0).max(220.0);
+        egui::Window::new("rules_modal").title_bar(false).collapsible(false).resizable(false)
+            .anchor(Align2::CENTER_CENTER, [0.0, 0.0]).fixed_size([w, h])
+            .frame(Frame::window(&ctx.style()).fill(C_PANEL).stroke(Stroke::new(1.0, C_LINE)).corner_radius(16).inner_margin(Margin::same(22)))
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("游戏规则").size(23.0).strong().color(C_INK));
+                    ui.label(RichText::new("当前生效规则 · 含争议规则口径").size(12.0).color(C_MUTED));
+                });
+                ui.add_space(8.0);
+                ScrollArea::vertical().id_salt("rules_scroll").max_height(scroll_h).auto_shrink([false, false]).show(ui, |ui| {
+                    let mut section = |ui: &mut Ui, title: &str| {
+                        ui.add_space(4.0);
+                        ui.label(RichText::new(title).size(19.0).strong().color(C_GOLD_DARK));
+                        ui.add_space(3.0);
+                    };
+                    let mut body = |ui: &mut Ui, text: &str| {
+                        ui.label(RichText::new(text).size(14.8).color(C_INK));
+                        ui.add_space(5.0);
+                    };
+                    section(ui, "一、基本规则");
+                    for line in [
+                        "1. 四国军棋 4 方对弈：每方 25 枚棋子，共 100 枚；棋盘 129 个落点。连横合纵时对座两家结盟，乱世争锋时四家各自为战。",
+                        "2. 公路线细、铁路线粗：公路每步只能走 1 格；铁路无阻挡时可沿同一直线走任意格；工兵在铁路上可按标准拐点任意转弯，其他棋子不能转弯。",
+                        "3. 行营是安全岛，营内棋子不能被攻击；任何棋子进入大本营后不能再移动。",
+                        "4. 布阵限制：炸弹不能放第一排（锋线）；地雷只能放最后两排；军旗必须放在大本营；行营格不能摆子。",
+                        "5. 吃子大小：司令 > 军长 > 师长 > 旅长 > 团长 > 营长 > 连长 > 排长 > 工兵。同军衔同归于尽；炸弹与任何棋子相遇同归于尽；工兵挖雷后存活，其他棋子碰雷阵亡。",
+                        "6. 胜负：军旗被扛、无子可动，或超时次数达到上限判负；连续 120 回合无吃子判和。",
+                    ] { body(ui, line); }
+
+                    section(ui, "二、争议规则（本软件采用口径）");
+                    for line in [
+                        "1. 扛旗前是否必须挖完地雷：有平台只需清出通路，有平台要求清光。本软件：必须清除该方全部 3 颗地雷后才能扛军旗；地雷被工兵排掉或被炸掉都算清除。",
+                        "2. 工兵规则：本软件采用标准口径，只有工兵能排雷，也只有工兵能在铁路上任意转弯；不启用工兵继承。",
+                        "3. 进入大本营后能否移动：本软件：任何棋子进入大本营后都不能再移动；大本营内的普通棋子可以被攻击；军旗只能放在大本营。",
+                        "4. 炸弹能否炸军旗：有规则炸弹可带走军旗，有规则不能。本软件：炸弹撞军旗时炸弹自毁、军旗无损，不算扛旗。",
+                        "5. 司令阵亡是否亮旗：为严格防泄露，本软件对局中不主动亮旗，终局点“复盘”后统一显示。",
+                        "6. 同盟能否进入本方行营或大本营：本软件：不能；同盟之间不能互相攻击，同盟棋子也不得进入本方行营和大本营。",
+                        "7. 和棋与超时：连续 120 回合无吃子判和；每步限时 25 秒，累计 5 次超时判负；无任何合法走法判负。",
+                    ] { body(ui, line); }
+
+                    section(ui, "三、特殊规则（本软件）");
+                    for line in [
+                        "1. 暗棋可见性：默认严格暗棋，对局中只显示己方棋子；队友和对手都是空白暗子；即使己方棋子被吃，也不显示吃子方是谁。整局结束后点“复盘”进入复盘页，才展示双方全部棋子。",
+                        "2. 游戏模式：连横合纵为对座 2v2，上方是队友、左右是对手；乱世争锋为四家各自为战，最后存活者获胜。默认连横合纵。",
+                        "3. 引擎分配：开局不手选引擎，系统自动把烽火、星火、燎原三个不同引擎随机分给 3 个 AI 座位；玩家和对手卡片显示各座位简要介绍。",
+                        "4. AI 信息限制：AI 只能读取自己视角的观察与事件，不能读取全明牌；可从公开走法推断，例如走过铁路拐弯路线的敌子按工兵推断。",
+                        "5. 手动标记：右键点击棋子弹出标记选框，可选“师、军、司、旅、团、营、连、排、炸、雷、工、旗、?”或清除标记；仅本地显示，不影响走棋。",
+                        "6. 落点提示：合法落点用己方棋子当前颜色的小圆点表示，不带外圈；暗棋棋子背面保持空白。",
+                    ] { body(ui, line); }
+                });
+                ui.add_space(6.0);
+                ui.checkbox(&mut ally, RichText::new("下一局起，队友棋子对我公开（默认不公开，可在此修改）").size(13.5));
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    if flat_centered_button(ui, "关闭", 104.0, 36.0, C_NAVY, Color32::WHITE, 14.0).clicked() { open = false; }
+                });
+            });
+        if ally != self.game.ally_public { self.game.ally_public = ally; self.toast("公开规则已更新，下一局生效"); }
+        if !open { self.modal = Modal::None; }
+    }
+
+    fn modal_history(&mut self, ctx: &egui::Context) {
+        let mut open = true;
+        let dir = data_dir().join("saved_games");
+        let mut files: Vec<String> = std::fs::read_dir(&dir).ok().map(|rd| rd.filter_map(|e| e.ok().map(|x| x.file_name().to_string_lossy().to_string())).collect()).unwrap_or_default();
+        files.sort(); files.reverse();
+        egui::Window::new("history_modal").title_bar(false).collapsible(false).resizable(false).anchor(Align2::CENTER_CENTER, [0.0, 0.0]).fixed_size([460.0, 380.0])
+            .frame(Frame::window(&ctx.style()).fill(C_PANEL).stroke(Stroke::new(1.0, C_LINE)).corner_radius(16).inner_margin(Margin::same(18))).show(ctx, |ui| {
+                ui.label(RichText::new("历史对局").size(19.0).strong().color(C_INK));
+                ui.add_space(6.0);
+                ui.label(RichText::new(format!("棋谱库共 {} 局（保存/暂存的对局）", files.len())).size(11.0).color(C_MUTED));
+                ui.add_space(4.0);
+                ScrollArea::vertical().id_salt("history_scroll").max_height(255.0).auto_shrink([false, false]).show(ui, |ui| {
+                    if files.is_empty() { ui.label(RichText::new("还没有历史对局，对局中点“保存”或“暂存”后会出现在这里。").size(11.5).color(C_MUTED)); }
+                    for f in files.iter().take(30) { Frame::default().fill(C_SOFT).corner_radius(8).inner_margin(Margin::symmetric(9, 6)).show(ui, |ui| { ui.label(RichText::new(f.clone()).size(11.5).color(C_INK)); }); ui.add_space(4.0); }
+                });
+                ui.add_space(8.0);
+                if flat_centered_button(ui, "关闭", 100.0, 34.0, C_NAVY, Color32::WHITE, 13.5).clicked() { open = false; }
+            });
+        if !open { self.modal = Modal::None; }
+    }
+
     fn modal_about(&mut self, ctx: &egui::Context) {
         let screen = ctx.screen_rect();
         let w = (screen.width() - 80.0).clamp(400.0, 580.0);
@@ -2028,7 +2758,7 @@ impl ReplayApp {
                                 ui.label(RichText::new(ver).size(10.5).color(C_GOLD_DARK).strong());
                             });
                         });
-                        ui.label(RichText::new("四国军棋棋谱复盘 · 完全离线的本地工具").size(11.0).color(C_MUTED));
+                        ui.label(RichText::new("四国军棋复盘与单机对局 · 完全离线的本地工具").size(11.0).color(C_MUTED));
                         ui.label(RichText::new("作者：modou (xiaoxu-soul)").size(11.5).color(C_GOLD_DARK).strong());
                     });
                 });
@@ -2053,8 +2783,8 @@ impl ReplayApp {
                 };
                 item(ui, "开源协议", "Apache License 2.0 · 可自由使用、修改和分发，需保留版权与许可声明", C_INK, false);
                 item(ui, "开源地址", "https://github.com/xiaoxu-soul/fenghuo-replay", C_GOLD_DARK, true);
-                item(ui, "隐私说明", "完全离线运行，不联网、不收集、不上传任何棋谱或个人数据；棋谱、备注和标注只保存在本机", C_INK, false);
-                item(ui, "第三方组件", "界面使用 Rust egui / eframe，棋谱解析使用 rquickjs，另含 serde、image、encoding_rs、rfd；完整清单见仓库 THIRD_PARTY_NOTICES.md", C_INK, false);
+                item(ui, "隐私说明", "完全离线运行，不联网、不收集、不上传任何棋谱或个人数据；棋谱、备注、布局和标注只保存在本机", C_INK, false);
+                item(ui, "第三方组件", "界面使用 Rust egui / eframe，脚本引擎使用 rquickjs，另含 serde、image、encoding_rs、rfd；内置四国 AI 引擎烽火、星火、燎原；完整清单见仓库 THIRD_PARTY_NOTICES.md", C_INK, false);
                 ui.add_space(4.0);
                 ui.painter().line_segment([ui.cursor().left_top(), Pos2::new(ui.cursor().left_top().x + ui.available_width(), ui.cursor().left_top().y)], Stroke::new(1.0, C_LINE));
                 ui.add_space(6.0);
@@ -2162,5 +2892,723 @@ impl ReplayApp {
             });
         });
         ctx.request_repaint_after(Duration::from_millis(120));
+    }
+}
+
+// ======================= 单机四国对局界面（Windows 原生） =======================
+const GAME_ENGINES: [(&str, &str, &str); 4] = [
+    ("council", "三军会商", "烽火 + 星火 + 燎原联合投票"),
+    ("xinghuo", "星火", "四国贝叶斯深搜"),
+    ("fenghuo", "烽火", "暗棋搜索"),
+    ("liaoyuan", "燎原", "深搜评估"),
+];
+fn game_engine_desc(key: &str) -> &'static str {
+    GAME_ENGINES.iter().find(|x| x.0 == key).map(|x| x.2).unwrap_or("")
+}
+fn game_result_title(v: &GameView) -> String {
+    if v.draw { return "和棋".into(); }
+    let win0 = v.winners.contains(&0);
+    let win2 = v.winners.contains(&2);
+    if win0 && win2 { "胜利".into() }
+    else if win0 { "胜利（队友随后取胜）".into() }
+    else if win2 { "队友带你获胜".into() }
+    else if v.winners.is_empty() { "对局结束".into() }
+    else { "失败".into() }
+}
+fn game_reason_text(reason: &str) -> &'static str {
+    match reason {
+        "flagCarried" => "军旗被扛",
+        "teamEliminated" | "eliminated" => "一方出局",
+        "resign" | "resigned" => "认输",
+        "draw" | "drawAgreed" => "双方和棋",
+        "playerEnded" => "玩家结束对局",
+        "stuck" | "stuckLose" => "困毙判负",
+        _ => "对局结束",
+    }
+}
+fn friendly_game_move(row: &GameLogRow) -> String {
+    let seat = SEAT_NAME[row.seat.clamp(0, 3) as usize];
+    let atk = if row.atk > 0 && row.atk <= 12 { UNI_NAME[row.atk as usize] } else { "暗子" };
+    let def_desc = if row.def > 0 && row.def <= 12 {
+        let ds = row.def_seat.map(|s| SEAT_NAME[s.clamp(0, 3) as usize]).unwrap_or("对方");
+        format!("（{}{}）", ds, UNI_NAME[row.def as usize])
+    } else { "（暗子）".to_string() };
+    match row.code {
+        0 => format!("{} {} 移动到 ({},{})", seat, atk, row.ty, row.tx),
+        1 => format!("{} {} 吃子{}", seat, atk, def_desc),
+        2 => format!("{} {} 被吃{}", seat, atk, def_desc),
+        3 => format!("{} {} 与{} 同归于尽", seat, atk, def_desc),
+        4 => format!("{} {} 排雷成功{}", seat, atk, def_desc),
+        5 => format!("{} {} 踩雷阵亡{}", seat, atk, def_desc),
+        6 => format!("{} {} 扛走军旗{}", seat, atk, def_desc),
+        _ => format!("{} {} 行棋", seat, atk),
+    }
+}
+fn layout_char_to_ui(ch: char, seat: i32) -> Option<String> {
+    let t = tpl_char_to_typ(ch); if t == 0 { return None; }
+    Some(format!("{} {} · {}", SEAT_NAME[seat as usize], UNI_NAME[t as usize], ch))
+}
+fn mini_grid_paint(p: &egui::Painter, rect: Rect, grid: &[String], accent_seat: i32) {
+    let rows = grid_rows(grid);
+    let cw = rect.width() / 5.0; let ch = rect.height() / 6.0;
+    for ri in 0..6 { for ci in 0..5 {
+        let cell = Rect::from_min_size(Pos2::new(rect.left() + ci as f32 * cw, rect.top() + ri as f32 * ch), Vec2::new(cw - 1.0, ch - 1.0));
+        let raw = rows[ri][ci];
+        if is_layout_camp(ri, ci) {
+            p.rect_filled(cell, CornerRadius::same(2), Color32::from_rgb(246, 240, 229));
+            p.circle_stroke(cell.center(), (cw.min(ch) * 0.22).max(1.5), Stroke::new(0.8, Color32::from_rgb(186, 165, 130)));
+        } else if let Some(_) = layout_char_to_ui(raw, accent_seat) {
+            p.rect_filled(cell, CornerRadius::same(2), seat_color(accent_seat));
+            p.text(cell.center(), Align2::CENTER_CENTER, raw.to_string(), FontId::new((ch * 0.62).max(7.0), egui::FontFamily::Proportional), Color32::WHITE);
+        }
+    }}
+}
+
+impl ReplayApp {
+    fn draw_game_main(&mut self, ui: &mut Ui, full: Rect, _ctx: &egui::Context) {
+        let pad = if self.compact { 8.0 } else { 12.0 };
+        let gap = if self.compact { 6.0 } else { 8.0 };
+        let lw = if self.compact { 166.0 } else { 264.0 };
+        let rw = if self.compact { 196.0 } else { 276.0 };
+        let top_y = full.top() + pad; let bot_y = full.bottom() - pad;
+        let left_rect = Rect::from_min_max(Pos2::new(full.left() + pad, top_y), Pos2::new(full.left() + pad + lw, bot_y));
+        let right_rect = Rect::from_min_max(Pos2::new(full.right() - pad - rw, top_y), Pos2::new(full.right() - pad, bot_y));
+        let center_rect = Rect::from_min_max(Pos2::new(left_rect.right() + gap, top_y), Pos2::new(right_rect.left() - gap, bot_y));
+        let p = ui.painter().clone();
+        for r in [left_rect, center_rect, right_rect] {
+            p.rect_filled(r.translate(Vec2::new(0.0, 2.0)), CornerRadius::same(14), Color32::from_rgba_unmultiplied(80, 64, 38, 18));
+            p.rect_filled(r, CornerRadius::same(14), C_PANEL);
+            p.rect_stroke(r, CornerRadius::same(14), Stroke::new(1.0, Color32::from_rgb(235, 229, 217)), StrokeKind::Inside);
+        }
+        let margin = if self.compact { 8.0 } else { 12.0 };
+        let clip_l = left_rect.shrink(margin);
+        let inner_l = Rect::from_min_max(clip_l.min, Pos2::new(clip_l.right() - 6.0, clip_l.bottom() - 2.0));
+        ui.scope_builder(UiBuilder::new().max_rect(inner_l), |ui| { ui.set_clip_rect(clip_l); self.draw_game_left(ui); });
+        let clip_r = right_rect.shrink(margin);
+        let inner_r = Rect::from_min_max(clip_r.min, Pos2::new(clip_r.right() - 6.0, clip_r.bottom() - 2.0));
+        ui.scope_builder(UiBuilder::new().max_rect(inner_r), |ui| { ui.set_clip_rect(clip_r); self.draw_game_right(ui); });
+        let board_rect = center_rect.shrink(if self.compact { 4.0 } else { 8.0 });
+        self.draw_game_board(ui, board_rect);
+    }
+
+    fn draw_game_left(&mut self, ui: &mut Ui) {
+        let in_setup = self.game.view.is_none();
+        let compact = self.compact;
+        ScrollArea::vertical().id_salt("game_left_scroll").auto_shrink([false, false]).show(ui, |ui| {
+            if in_setup {
+                section_title(ui, "开局布阵");
+                ui.add_space(4.0);
+                ui.label(RichText::new("选一套阵型，或点棋盘上两枚己方棋子互换位置；点右侧布局卡即可套用。").size(if compact { 10.0 } else { 11.0 }).color(C_MUTED));
+                ui.add_space(6.0);
+                ui.label(RichText::new("游戏模式").size(12.5).strong().color(C_INK));
+                ui.label(RichText::new("开局随机匹配 3 个不同引擎：烽火 / 星火 / 燎原").size(if compact { 9.0 } else { 9.8 }).color(C_MUTED));
+                ui.add_space(3.0);
+                for (key, name, desc) in [("allies", "连横合纵", "对座结盟 2v2 · 上方为队友，左右为对手"), ("chaos", "乱世争锋", "四家各自为战 · 最后存活者获胜")] {
+                    let selected = self.game.game_mode == key;
+                    let w = ui.available_width().max(80.0);
+                    let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 46.0), Sense::click());
+                    let p = ui.painter();
+                    let fill = if selected { C_GOLD_LIGHT } else { C_SOFT };
+                    p.rect_filled(rect, CornerRadius::same(9), fill);
+                    p.rect_stroke(rect, CornerRadius::same(9), Stroke::new(if selected { 1.4 } else { 1.0 }, if selected { C_GOLD } else { C_LINE }), StrokeKind::Inside);
+                    p.text(Pos2::new(rect.left() + 9.0, rect.top() + 15.0), Align2::LEFT_CENTER, name, FontId::new(if compact { 11.0 } else { 12.5 }, egui::FontFamily::Proportional), if selected { C_GOLD_DARK } else { C_INK });
+                    p.text(Pos2::new(rect.left() + 9.0, rect.top() + 33.0), Align2::LEFT_CENTER, desc, FontId::new(if compact { 8.0 } else { 9.0 }, egui::FontFamily::Proportional), C_MUTED);
+                    if selected { p.circle_filled(Pos2::new(rect.right() - 12.0, rect.center().y), 3.6, C_GOLD_DARK); }
+                    if resp.clicked() && self.game.pending.is_none() { self.game.game_mode = key.to_string(); }
+                    ui.add_space(3.0);
+                }
+                ui.add_space(4.0);
+                ui.label(RichText::new("当前布阵").size(12.5).strong());
+                let lname = self.game.selected_name();
+                let lcat = self.game.selected_category();
+                Frame::default().fill(C_SOFT).corner_radius(9).inner_margin(Margin::symmetric(9, 7)).show(ui, |ui| {
+                    ui.label(RichText::new(lname).size(if compact { 11.5 } else { 13.0 }).strong().color(C_INK));
+                    ui.label(RichText::new(format!("分类：{} · 可点棋盘互换棋子", lcat)).size(if compact { 8.8 } else { 9.8 }).color(C_MUTED));
+                });
+                ui.add_space(5.0);
+                let w = ui.available_width().max(80.0);
+                let pending = self.game.pending.is_some();
+                if navy_button_sized(ui, if pending { "正在准备对局…" } else { "开始对局" }, w, if compact { 32.0 } else { 38.0 }).clicked() && !pending {
+                    self.start_game_new();
+                }
+                ui.add_space(4.0);
+                let half = ((w - 5.0) / 2.0).max(50.0);
+                ui.horizontal(|ui| {
+                    if soft_button_sized(ui, "随机一套", half, if compact { 26.0 } else { 30.0 }).clicked() && !pending {
+                        if !self.game.layouts.is_empty() {
+                            let idx = (SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().subsec_nanos() as usize) % self.game.layouts.len();
+                            let l = self.game.layouts[idx].clone();
+                            self.game.setup_grid = l.grid.clone(); self.game.layout_key = Some(format!("b:{}", l.id));
+                            self.game.setup_sel = None;
+                        }
+                    }
+                    if soft_button_sized(ui, "左右镜像", half, if compact { 26.0 } else { 30.0 }).clicked() && !pending {
+                        let mg = mirror_layout_grid(&self.game.setup_grid);
+                        self.game.setup_grid = mg; self.game.layout_key = None; self.game.setup_sel = None;
+                        self.toast("已左右镜像，当前为自定义布阵；可点保存");
+                    }
+                });
+                ui.add_space(4.0);
+                let fav_txt = if self.game.layout_key.as_ref().map(|k| self.game.favs.contains(k)).unwrap_or(false) { "★ 已收藏（点击取消）" } else { "☆ 收藏此布局" };
+                let has_key = self.game.layout_key.is_some();
+                if soft_button_sized(ui, fav_txt, w, if compact { 26.0 } else { 30.0 }).clicked() {
+                    if has_key { self.game.toggle_favorite(); self.toast("已更新收藏"); }
+                    else { self.toast("请先选一套布局或保存当前布阵"); }
+                }
+                ui.add_space(4.0);
+                let save_txt = format!("保存当前布局（{}/10）", self.game.saved.len());
+                if soft_button_sized(ui, &save_txt, w, if compact { 26.0 } else { 30.0 }).clicked() {
+                    match self.game.save_current_layout() { Ok(n) => self.toast(format!("已保存为「{}」", n)), Err(e) => self.toast(e) }
+                }
+                if let Some(k) = self.game.layout_key.clone() {
+                    if k.starts_with("s:") {
+                        ui.add_space(3.0);
+                        if soft_button_sized(ui, "删除这套保存布局", w, if compact { 24.0 } else { 28.0 }).clicked() {
+                            self.game.delete_saved(&k); self.toast("已删除并释放一个保存位");
+                        }
+                    }
+                }
+            } else {
+                let v = self.game.view.clone().unwrap_or_default();
+                section_title(ui, "对局玩家");
+                ui.add_space(3.0);
+                let chaos = self.game.game_mode == "chaos";
+                ui.label(RichText::new(if chaos { "乱世争锋：你执橙方（下方），其余三家均为对手。" } else { "连横合纵：你执橙方（下方），上方为队友，左右为对手。" }).size(if compact { 9.2 } else { 10.0 }).color(C_MUTED));
+                ui.add_space(4.0);
+                let roles = if chaos { ["你 · 下方", "对手 · 右方", "对手 · 上方", "对手 · 左方"] } else { ["你 · 下方", "对手 · 右方", "队友 · 上方", "对手 · 左方"] };
+                for seat in 0..4i32 {
+                    let w = ui.available_width().max(80.0);
+                    let (rect, _resp) = ui.allocate_exact_size(Vec2::new(w, if compact { 56.0 } else { 66.0 }), Sense::hover());
+                    let p = ui.painter();
+                    let active = !v.over && v.turn_seat == seat;
+                    let fill = if active { seat_tint(seat).gamma_multiply(1.03) } else { C_SOFT };
+                    p.rect_filled(rect, CornerRadius::same(10), fill);
+                    p.rect_stroke(rect, CornerRadius::same(10), Stroke::new(if active { 1.8 } else { 1.0 }, if active { seat_color(seat) } else { C_LINE }), StrokeKind::Inside);
+                    p.rect_filled(Rect::from_min_max(Pos2::new(rect.left() + 3.0, rect.top() + 8.0), Pos2::new(rect.left() + 6.0, rect.bottom() - 8.0)), CornerRadius::same(2), seat_color(seat));
+                    let name = format!("{} {}", SEAT_NAME[seat as usize], roles[seat as usize]);
+                    p.text(Pos2::new(rect.left() + 13.0, rect.top() + if compact { 15.0 } else { 18.0 }), Align2::LEFT_CENTER, name, FontId::new(if compact { 9.8 } else { 11.8 }, egui::FontFamily::Proportional), seat_text_dark(seat));
+                    let who = if seat == 0 { "玩家（你）".to_string() } else {
+                        let ek = self.game.seat_engines[seat as usize].clone();
+                        format!("{} · {}", self.game.engine_name(&ek), game_engine_desc(&ek))
+                    };
+                    p.text(Pos2::new(rect.left() + 13.0, rect.top() + if compact { 32.0 } else { 38.0 }), Align2::LEFT_CENTER, who, FontId::new(if compact { 8.4 } else { 9.6 }, egui::FontFamily::Proportional), C_MUTED);
+                    let mut status = if v.eliminated[seat as usize] { "已出局" } else { "在局" };
+                    if v.over && v.winners.contains(&seat) { status = "胜利"; }
+                    if active {
+                        if self.game.thinking && self.game.pending.as_ref().map(|x| x.1 == "ai").unwrap_or(false) { status = "思考中…"; }
+                        else if !self.game.thinking { status = "行棋中"; }
+                    }
+                    if self.game.thinking && self.game.pending.as_ref().map(|x| x.1 == "move").unwrap_or(false) && seat == 0 { status = "落子中…"; }
+                    let stc = if status == "胜利" { C_GREEN } else if status == "已出局" { C_MUTED } else if active { C_ORANGE } else { C_MUTED };
+                    p.text(Pos2::new(rect.right() - 9.0, rect.center().y), Align2::RIGHT_CENTER, status, FontId::new(if compact { 8.6 } else { 10.0 }, egui::FontFamily::Proportional), stc);
+                    ui.add_space(4.0);
+                }
+                ui.add_space(5.0);
+                if !v.over && v.turn_seat == 0 && !v.eliminated[0] {
+                    let txt = if let Some((sr, sc)) = self.game.selected {
+                        format!("已选 ({},{})，请点高亮落点", sr, sc)
+                    } else { "轮到你走棋：点己方棋子，再点落点".to_string() };
+                    Frame::default().fill(C_GOLD_LIGHT).corner_radius(9).inner_margin(Margin::symmetric(9, 7)).show(ui, |ui| {
+                        ui.label(RichText::new(txt).size(if compact { 9.6 } else { 11.0 }).color(C_GOLD_DARK));
+                    });
+                } else if v.eliminated[0] && !v.over {
+                    Frame::default().fill(C_SOFT).corner_radius(9).inner_margin(Margin::symmetric(9, 7)).show(ui, |ui| {
+                        ui.label(RichText::new("你已出局，正在自动观战直到对局结束。").size(if compact { 9.6 } else { 11.0 }).color(C_MUTED));
+                    });
+                }
+                if let Some(err) = &self.game.ai_error {
+                    ui.add_space(4.0);
+                    ui.label(RichText::new(format!("AI 中断：{}", err)).size(10.0).color(C_RED));
+                    if soft_button_sized(ui, "继续让 AI 走", ui.available_width().max(80.0), 28.0).clicked() {
+                        self.game.ai_error = None; self.start_game_ai();
+                    }
+                }
+            }
+        });
+    }
+
+    fn draw_layout_card(&mut self, ui: &mut Ui, it: &LayoutItem) {
+        let selected = self.game.layout_key.as_deref() == Some(it.key.as_str());
+        let fav = self.game.favs.contains(&it.key);
+        let w = ui.available_width().max(90.0);
+        let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, if self.compact { 74.0 } else { 84.0 }), Sense::click());
+        let p = ui.painter().clone();
+        let fill = if selected { C_GOLD_LIGHT } else { C_SOFT };
+        p.rect_filled(rect, CornerRadius::same(10), fill);
+        p.rect_stroke(rect, CornerRadius::same(10), Stroke::new(if selected { 1.7 } else { 1.0 }, if selected { C_GOLD } else { C_LINE }), StrokeKind::Inside);
+        let mini_h = rect.height() - 14.0; let mini_w = mini_h * 5.0 / 6.0;
+        let mini_rect = Rect::from_min_size(Pos2::new(rect.left() + 7.0, rect.top() + 7.0), Vec2::new(mini_w, mini_h));
+        mini_grid_paint(&p, mini_rect, &it.grid, 0);
+        let tx = mini_rect.right() + 7.0;
+        let tw = (rect.right() - 27.0 - tx).max(20.0);
+        p.text(Pos2::new(tx, rect.top() + 17.0), Align2::LEFT_CENTER, it.name.clone(), FontId::new(if self.compact { 10.8 } else { 12.2 }, egui::FontFamily::Proportional), C_INK);
+        let cat = if it.saved_id.is_some() { "我的保存" } else { it.category.as_str() };
+        p.text(Pos2::new(tx, rect.top() + 33.0), Align2::LEFT_CENTER, cat, FontId::new(if self.compact { 8.2 } else { 9.2 }, egui::FontFamily::Proportional), C_GOLD_DARK);
+        let desc: String = if it.desc.chars().count() > 13 { it.desc.chars().take(13).collect::<String>() + "…" } else { it.desc.clone() };
+        p.text(Pos2::new(tx, rect.top() + 50.0), Align2::LEFT_CENTER, desc, FontId::new(if self.compact { 8.0 } else { 9.0 }, egui::FontFamily::Proportional), C_MUTED);
+        if it.saved_id.is_some() {
+            p.text(Pos2::new(tx, rect.top() + 65.0), Align2::LEFT_CENTER, "可收藏 · 可删除", FontId::new(8.5, egui::FontFamily::Proportional), C_FAINT);
+        }
+        let star_rect = Rect::from_center_size(Pos2::new(rect.right() - 14.0, rect.top() + 15.0), Vec2::splat(22.0));
+        let sresp = ui.interact(star_rect, egui::Id::new(("layout_star", it.key.as_str())), Sense::click()).on_hover_text("收藏 / 取消收藏");
+        p.text(star_rect.center(), Align2::CENTER_CENTER, if fav { "★" } else { "☆" }, FontId::new(15.0, egui::FontFamily::Proportional), if fav { C_GOLD_DARK } else { C_FAINT });
+        let _ = tw;
+        if sresp.clicked() {
+            self.game.toggle_favorite_key(&it.key);
+        } else if resp.clicked() {
+            self.game.setup_grid = it.grid.clone(); self.game.layout_key = Some(it.key.clone()); self.game.setup_sel = None;
+            self.toast(format!("已套用布局「{}」", it.name));
+        }
+    }
+
+    fn draw_game_right(&mut self, ui: &mut Ui) {
+        let in_setup = self.game.view.is_none();
+        let compact = self.compact;
+        if in_setup {
+            section_title(ui, "布局库");
+            ui.add_space(2.0);
+            ui.label(RichText::new(format!("内置 {} 套强阵 · 可收藏 · 我的保存 {}/10", self.game.layouts.len(), self.game.saved.len())).size(if compact { 9.0 } else { 10.2 }).color(C_MUTED));
+            ui.add_space(4.0);
+            let tabs = self.game.category_tabs();
+            let cur_cat = self.game.setup_cat.clone();
+            // 一级分类
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+                for tab in tabs {
+                    let sel = cur_cat == tab;
+                    let b = egui::Button::new(RichText::new(tab.as_str()).size(if compact { 8.8 } else { 9.8 }).color(if sel { Color32::WHITE } else { C_INK }))
+                        .fill(if sel { C_NAVY } else { C_SOFT }).stroke(Stroke::new(1.0, if sel { C_NAVY } else { C_LINE })).corner_radius(12)
+                        .min_size(Vec2::new(0.0, if compact { 20.0 } else { 23.0 }));
+                    if ui.add(b).clicked() {
+                        self.game.setup_cat = tab;
+                        self.game.setup_subcat = "全部".into();
+                    }
+                }
+            });
+            ui.add_space(3.0);
+            // 二级分类
+            let subs = self.game.subcategory_tabs();
+            if subs.len() > 1 {
+                ui.label(RichText::new("二级分类").size(if compact { 8.6 } else { 9.4 }).color(C_MUTED));
+                let cur_sub = self.game.setup_subcat.clone();
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+                    for sub in subs {
+                        let sel = cur_sub == sub;
+                        let b = egui::Button::new(RichText::new(sub.as_str()).size(if compact { 8.4 } else { 9.2 }).color(if sel { C_GOLD_DARK } else { C_MUTED }))
+                            .fill(if sel { C_GOLD_LIGHT } else { C_PANEL }).stroke(Stroke::new(1.0, if sel { C_GOLD } else { C_LINE })).corner_radius(11)
+                            .min_size(Vec2::new(0.0, if compact { 19.0 } else { 21.0 }));
+                        if ui.add(b).clicked() { self.game.setup_subcat = sub; }
+                    }
+                });
+                ui.add_space(3.0);
+            }
+            let items = self.game.layout_items();
+            ui.label(RichText::new(format!("当前二级分类共 {} 套", items.len())).size(if compact { 8.4 } else { 9.2 }).color(C_MUTED));
+            ui.add_space(2.0);
+            let list_h = (ui.available_height() - 40.0).max(90.0);
+            if items.is_empty() {
+                ui.label(RichText::new(if self.game.setup_cat == "收藏" { "还没有收藏布局，点卡片右上角 ☆ 即可收藏。" } else { "这个分类下暂时没有布局。" }).size(10.5).color(C_MUTED));
+            } else {
+                ScrollArea::vertical().id_salt("game_layout_scroll").max_height(list_h).auto_shrink([false, false]).show(ui, |ui| {
+                    for it in &items { self.draw_layout_card(ui, it); ui.add_space(5.0); }
+                });
+            }
+            ui.add_space(2.0);
+            let w = ui.available_width().max(80.0);
+            let txt = format!("保存当前布局（{}/10）", self.game.saved.len());
+            if soft_button_sized(ui, &txt, w, if compact { 26.0 } else { 30.0 }).clicked() {
+                match self.game.save_current_layout() { Ok(n) => self.toast(format!("已保存为「{}」", n)), Err(e) => self.toast(e) }
+            }
+        } else {
+            let v = self.game.view.clone().unwrap_or_default();
+            section_title(ui, "对局记录");
+            ui.add_space(2.0);
+            let line = if v.over { format!("共 {} 手 · 已终局", v.move_no) } else { format!("第 {} 手 · 轮到{}", v.move_no + 1, SEAT_NAME[v.turn_seat.clamp(0, 3) as usize]) };
+            ui.label(RichText::new(line).size(if compact { 10.0 } else { 11.2 }).color(C_MUTED));
+            ui.add_space(2.0);
+            let desc = if v.over { format!("对局结束：{}（{}）", game_result_title(&v), game_reason_text(&v.reason)) }
+                else if v.eliminated[0] { "你已出局，正在观战；队友会继续自动行棋。".to_string() }
+                else if self.game.pending.as_ref().map(|x| x.1 == "move").unwrap_or(false) { "正在落子…".to_string() }
+                else if v.turn_seat == 0 { "轮到你走棋；点己方棋子再点高亮落点。".to_string() }
+                else if self.game.thinking { format!("{} 正在思考（最高算力）…", SEAT_NAME[v.turn_seat.clamp(0, 3) as usize]) }
+                else { format!("等待{}行棋…", SEAT_NAME[v.turn_seat.clamp(0, 3) as usize]) };
+            ui.label(RichText::new(desc).size(if compact { 10.0 } else { 11.6 }).color(if v.over { if v.winners.contains(&0) || v.winners.contains(&2) { C_GREEN } else if v.draw || v.winners.is_empty() { C_MUTED } else { C_RED } } else { C_INK }).strong());
+            if let Some(lbl) = &v.ai_label {
+                ui.label(RichText::new(format!("最近一步：{}", lbl)).size(if compact { 8.8 } else { 10.0 }).color(C_MUTED));
+            }
+            ui.add_space(4.0);
+            if v.over {
+                Frame::default().fill(if v.draw || v.winners.is_empty() { C_SOFT } else if v.winners.contains(&0) || v.winners.contains(&2) { Color32::from_rgb(233, 245, 239) } else { Color32::from_rgb(252, 236, 233) })
+                    .corner_radius(10).inner_margin(Margin::symmetric(10, 9)).show(ui, |ui| {
+                        ui.label(RichText::new(game_result_title(&v)).size(if compact { 14.0 } else { 17.0 }).strong().color(if v.draw || v.winners.is_empty() { C_MUTED } else if v.winners.contains(&0) || v.winners.contains(&2) { C_GREEN } else { C_RED }));
+                        ui.label(RichText::new(format!("{} · 共 {} 手", game_reason_text(&v.reason), v.move_no)).size(if compact { 9.0 } else { 10.2 }).color(C_MUTED));
+                    });
+                ui.add_space(5.0);
+                let w = ui.available_width().max(80.0);
+                if navy_button_sized(ui, "再来一局", w, if compact { 28.0 } else { 34.0 }).clicked() {
+                    self.game.engine = self.game.last_started_engine.clone();
+                    self.game.setup_grid = self.game.last_started_grid.clone();
+                    self.start_game_new();
+                }
+                ui.add_space(3.0);
+                if soft_button_sized(ui, "返回布阵", w, if compact { 26.0 } else { 30.0 }).clicked() {
+                    self.game.view = None; self.game.selected = None; self.game.ai_error = None; self.game.next_ai_at = None;
+                }
+            } else {
+                let w = ui.available_width().max(80.0);
+                if self.game.ai_error.is_some() {
+                    if navy_button_sized(ui, "重试 AI", w, if compact { 26.0 } else { 30.0 }).clicked() {
+                        self.game.ai_error = None; self.start_game_ai();
+                    }
+                    ui.add_space(3.0);
+                }
+                let bw = ((w - 15.0) / 4.0).max(44.0);
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 5.0;
+                    if soft_button_sized(ui, "认输", bw, if compact { 26.0 } else { 30.0 }).clicked() { self.resign_game(); }
+                    if soft_button_sized(ui, "求和", bw, if compact { 26.0 } else { 30.0 }).clicked() { self.draw_game(); }
+                    if soft_button_sized(ui, "暂存", bw, if compact { 26.0 } else { 30.0 }).clicked() { self.save_game_snapshot(); }
+                    if soft_button_sized(ui, "结束", bw, if compact { 26.0 } else { 30.0 }).clicked() { self.end_game(); }
+                });
+            }
+            ui.add_space(5.0);
+            let ew = ui.available_width().max(80.0);
+            if soft_button_sized(ui, "分享/导出棋谱", ew, if compact { 25.0 } else { 29.0 }).clicked() {
+                self.export_game_file();
+            }
+            ui.add_space(5.0);
+            ui.label(RichText::new(format!("走子历史 · {} 手", v.log.len())).size(if compact { 10.0 } else { 11.5 }).strong().color(C_INK));
+            ui.add_space(2.0);
+            let list_h = (ui.available_height() - 8.0).max(90.0);
+            ScrollArea::vertical().id_salt("game_log_scroll").max_height(list_h).auto_shrink([false, false]).show(ui, |ui| {
+                if v.log.is_empty() {
+                    ui.label(RichText::new("暂无走子记录，轮到你先走。").size(10.0).color(C_MUTED));
+                } else {
+                    for row in v.log.iter().rev() {
+                        let txt = format!("{}  {}", row.no, friendly_game_move(row));
+                        Frame::default().fill(C_SOFT).corner_radius(7).inner_margin(Margin::symmetric(7, 5)).show(ui, |ui| {
+                            ui.label(RichText::new(txt).size(if compact { 8.8 } else { 10.0 }).color(C_INK));
+                        });
+                        ui.add_space(3.0);
+                    }
+                }
+            });
+        }
+    }
+
+    fn draw_game_board(&mut self, ui: &mut Ui, rect: Rect) {
+        let p = ui.painter().clone();
+        let setup_mode = self.game.view.is_none();
+        let view = self.game.view.clone();
+        let model = BoardModel::load();
+        let avail = rect.shrink(4.0);
+        let scale = (avail.width() as f64 / BW).min(avail.height() as f64 / BH) as f32;
+        let bw = BW as f32 * scale; let bh = BH as f32 * scale;
+        let origin = Pos2::new(avail.center().x - bw / 2.0, avail.center().y - bh / 2.0);
+        let to_screen = |dx: f64, dy: f64| -> Pos2 { Pos2::new(origin.x + dx as f32 * scale, origin.y + dy as f32 * scale) };
+        let pt = |r: i32, c: i32| -> Pos2 { let (x, y) = point_rc(r, c); to_screen(x, y) };
+
+        // 预览棋子（布阵阶段只画己方橙方）
+        let mut pieces: Vec<GamePieceView> = Vec::new();
+        if setup_mode {
+            let rows = grid_rows(&self.game.setup_grid);
+            for ri in 0..6 { for ci in 0..5 {
+                let t = tpl_char_to_typ(rows[ri][ci]);
+                if t > 0 {
+                    pieces.push(GamePieceView { id: 1000 + (ri * 10 + ci) as i64, seat: 0, r: 11 + ri as i32, c: 6 + ci as i32, typ: Some(t as i32), alive: true, dead: false, has_moved: false });
+                }
+            }}
+        } else if let Some(v) = &view {
+            pieces = v.pieces.clone();
+        }
+
+        // 1) 四角伤亡区
+        let raw_boxes = [
+            (448.5, 423.0, 160.0, 160.0),
+            (448.5, 41.0, 160.0, 160.0),
+            (66.5, 41.0, 160.0, 160.0),
+            (66.5, 423.0, 160.0, 160.0),
+        ];
+        for (seat, (bx, by, bwid, bhei)) in raw_boxes.iter().enumerate() {
+            let seat = seat as i32;
+            let r = Rect::from_min_max(to_screen(*bx, *by), to_screen(bx + bwid, by + bhei));
+            p.rect_filled(r, CornerRadius::same((10.0 * scale).max(4.0) as u8), cas_bg(seat));
+            p.rect_stroke(r, CornerRadius::same((10.0 * scale).max(4.0) as u8), Stroke::new((1.0 * scale).max(1.0), cas_border(seat)), StrokeKind::Inside);
+            let body_top = r.top() + 28.0 * scale;
+            let body_bot = r.bottom() - 8.0 * scale;
+            p.text(Pos2::new(r.center().x, r.top() + 15.0 * scale), Align2::CENTER_CENTER, format!("{}伤亡", SEAT_NAME[seat as usize]), FontId::new((12.0 * scale).max(8.5), egui::FontFamily::Proportional), cas_text(seat));
+            let mut list: Vec<(i32, Option<i32>)> = pieces.iter().filter(|pc| pc.dead && pc.seat == seat).map(|pc| (pc.id as i32, pc.typ)).collect();
+            list.sort_by_key(|c| c.1.unwrap_or(99));
+            if list.is_empty() {
+                p.text(Pos2::new(r.center().x, (body_top + body_bot) / 2.0), Align2::CENTER_CENTER, "暂无伤亡", FontId::new((11.0 * scale).max(8.0), egui::FontFamily::Proportional), Color32::from_rgba_unmultiplied(90, 95, 105, 115));
+            } else {
+                let many = list.len() > 12;
+                let (tw, th, cols, gx, gy) = if many { (22.0f32, 16.5f32, 5usize, 4.0f32, 4.0f32) } else { (27.0, 20.0, 4, 6.0, 6.0) };
+                let tws = tw * scale; let ths = th * scale; let gxs = gx * scale; let gys = gy * scale;
+                let rows = (list.len() + cols - 1) / cols;
+                let grid_w = cols as f32 * tws + (cols as f32 - 1.0) * gxs;
+                let grid_h = rows as f32 * ths + (rows as f32 - 1.0) * gys;
+                let start_x = r.center().x - grid_w / 2.0;
+                let start_y = body_top + ((body_bot - body_top - grid_h) / 2.0).max(0.0);
+                for (i, (_, typ)) in list.iter().enumerate() {
+                    let col = i % cols; let row = i / cols;
+                    let x = start_x + col as f32 * (tws + gxs); let y = start_y + row as f32 * (ths + gys);
+                    if y + ths > r.bottom() - 2.0 { break; }
+                    let tr = Rect::from_min_size(Pos2::new(x, y), Vec2::new(tws, ths));
+                    let fill = if *typ == Some(1) { Color32::from_rgb(123, 127, 134) } else { seat_color(seat) };
+                    p.rect_filled(tr, CornerRadius::same((6.0 * scale).max(2.0) as u8), fill);
+                    let txt = match typ { Some(t) if *t >= 1 && *t <= 12 => UNI_CHAR[*t as usize].to_string(), _ => String::new() };
+                    p.text(tr.center(), Align2::CENTER_CENTER, txt, FontId::new(((if many { 10.5 } else { 12.0 }) * scale).max(7.5), egui::FontFamily::Proportional), if typ.is_some() { Color32::WHITE } else { Color32::from_rgba_unmultiplied(255, 255, 255, 165) });
+                }
+            }
+        }
+
+        // 2) 四家底色
+        for seat in 0..4i32 {
+            let mut mnx = f64::MAX; let mut mny = f64::MAX; let mut mxx = f64::MIN; let mut mxy = f64::MIN;
+            for &(r, c) in &cells()[seat as usize] {
+                let (x, y) = point_rc(r, c);
+                mnx = mnx.min(x); mxx = mxx.max(x); mny = mny.min(y); mxy = mxy.max(y);
+            }
+            let r = Rect::from_min_max(to_screen(mnx - 21.5, mny - 16.5), to_screen(mxx + 21.5, mxy + 16.5));
+            p.rect_filled(r, CornerRadius::same((10.0 * scale).max(4.0) as u8), seat_tint(seat));
+        }
+
+        // 3) 公路 / 铁路
+        let road_col = Color32::from_rgb(0xc3, 0xb7, 0xa2);
+        let rail_col = Color32::from_rgb(0x58, 0x4a, 0x38);
+        for k in 0..289usize {
+            let Some(n) = model.node(k) else { continue };
+            let a = pt(n.r, n.c);
+            for &nb in &n.roads { if nb > k { if let Some(n2) = model.node(nb) { p.line_segment([a, pt(n2.r, n2.c)], Stroke::new((1.25 * scale).max(0.7), road_col)); } } }
+        }
+        for k in 0..289usize {
+            let Some(n) = model.node(k) else { continue };
+            let a = pt(n.r, n.c);
+            for &nb in &n.rails { if nb > k { if let Some(n2) = model.node(nb) {
+                let b = pt(n2.r, n2.c);
+                // 与复盘页/标准 board4p 拓扑一致：斜向切角也是直线铁路，不画圆弧。
+                paint_rail_edge(&p, a, b, pt(9, 9), (3.0 * scale).max(1.4), rail_col, false);
+            } } }
+        }
+
+        // 4) 点位
+        for k in 0..289usize {
+            let Some(n) = model.node(k) else { continue };
+            let c = pt(n.r, n.c);
+            if n.camp {
+                p.circle_filled(c, 7.4 * scale, Color32::from_rgb(0xff, 0xfa, 0xf0));
+                p.circle_stroke(c, 7.4 * scale, Stroke::new((1.35 * scale).max(0.9), Color32::from_rgb(0xa9, 0x8c, 0x5c)));
+            } else if n.hq {
+                let half = 5.0 * scale;
+                let r = Rect::from_center_size(c, Vec2::splat(half * 2.0));
+                p.rect_filled(r, CornerRadius::same((1.6 * scale).max(1.0) as u8), Color32::from_rgb(0xfb, 0xe7, 0xb6));
+                p.rect_stroke(r, CornerRadius::same((1.6 * scale).max(1.0) as u8), Stroke::new((1.45 * scale).max(0.9), Color32::from_rgb(0x9a, 0x6a, 0x20)), StrokeKind::Inside);
+                p.rect_filled(Rect::from_center_size(c, Vec2::splat(4.0 * scale)), CornerRadius::same(1), Color32::from_rgb(0xb8, 0x84, 0x2f));
+            } else if n.center {
+                p.circle_filled(c, 2.7 * scale, Color32::from_rgb(0xff, 0xfd, 0xf8));
+                p.circle_stroke(c, 2.7 * scale, Stroke::new((1.35 * scale).max(0.8), Color32::from_rgb(0x4f, 0x46, 0x3a)));
+            } else if n.station {
+                p.circle_filled(c, 2.3 * scale, Color32::from_rgb(0xff, 0xfd, 0xf8));
+                p.circle_stroke(c, 2.3 * scale, Stroke::new((1.15 * scale).max(0.7), Color32::from_rgb(0x9b, 0x8c, 0x78)));
+            }
+        }
+
+        // 5) 棋子（真实对局中未揭示的敌子不绘制军衔，只用暗牌 “?”）
+        let compact_piece = scale < 0.78 || self.compact;
+        let last_dest = view.as_ref().and_then(|v| v.last.as_ref()).map(|m| (m.ty, m.tx));
+        for piece in pieces.iter().filter(|pc| pc.alive && !pc.dead) {
+            let c = pt(piece.r, piece.c);
+            let pw = 28.0 * scale; let ph = 18.0 * scale;
+            let r = Rect::from_center_size(c, Vec2::new(pw, ph));
+            let base = seat_color(piece.seat);
+            p.rect_filled(r.translate(Vec2::new(0.0, 1.6 * scale)), CornerRadius::same((4.5 * scale).max(2.0) as u8), Color32::from_rgba_unmultiplied(20, 15, 8, 55));
+            p.rect_filled(r, CornerRadius::same((4.5 * scale).max(2.0) as u8), base);
+            p.rect_stroke(r, CornerRadius::same((4.5 * scale).max(2.0) as u8), Stroke::new(1.0, base.gamma_multiply(0.72)), StrokeKind::Inside);
+            if scale > 0.7 {
+                p.line_segment([Pos2::new(r.left() + 3.0 * scale, r.top() + 2.0), Pos2::new(r.right() - 3.0 * scale, r.top() + 2.0)], Stroke::new(1.2, Color32::from_rgba_unmultiplied(255, 255, 255, 52)));
+            }
+            if let Some((sr, sc)) = self.game.selected {
+                if sr == piece.r && sc == piece.c {
+                    p.rect_stroke(Rect::from_center_size(c, Vec2::new(pw + 4.0 * scale, ph + 4.0 * scale)), CornerRadius::same(6), Stroke::new(2.4, C_GOLD), StrokeKind::Outside);
+                }
+            }
+            if let Some((sr, sc)) = self.game.setup_sel {
+                if piece.seat == 0 && sr == piece.r && sc == piece.c {
+                    p.rect_stroke(Rect::from_center_size(c, Vec2::new(pw + 4.0 * scale, ph + 4.0 * scale)), CornerRadius::same(6), Stroke::new(2.4, C_GOLD), StrokeKind::Outside);
+                }
+            }
+            match piece.typ {
+                Some(t) if t >= 1 && t <= 12 => {
+                    let txt = if compact_piece { UNI_CHAR[t as usize] } else { UNI_NAME[t as usize] };
+                    let fs = (if compact_piece { 12.0 } else { 10.2 }) * scale.max(0.68);
+                    p.text(c, Align2::CENTER_CENTER, txt, FontId::new(fs.max(7.2), egui::FontFamily::Proportional), Color32::WHITE);
+                }
+                _ => { /* 暗棋背面保持空白，不显示问号、文字或符号 */ }
+            }
+            if let Some(mk) = self.game.marks.get(&piece.id) {
+                p.text(Pos2::new(r.right() - 2.5 * scale, r.top() + 1.0 * scale), Align2::RIGHT_TOP, mk.clone(), FontId::new((9.5 * scale).max(7.5), egui::FontFamily::Proportional), Color32::from_rgb(255, 241, 170));
+            }
+        }
+
+        // 6) 上一步走子箭头
+        if let Some(v) = &view {
+            if let Some(lm) = &v.last {
+                if lm.fy != lm.ty || lm.fx != lm.tx {
+                    let a = pt(lm.fy, lm.fx); let b = pt(lm.ty, lm.tx);
+                    let gold = Color32::from_rgb(217, 119, 6);
+                    let soft = Color32::from_rgba_unmultiplied(255, 253, 248, 235);
+                    let rr = 15.5 * scale;
+                    p.circle_filled(a, rr, Color32::from_rgba_unmultiplied(255, 248, 235, 46));
+                    p.circle_stroke(a, rr, Stroke::new(4.2 * scale, soft));
+                    dashed_circle(&p, a, rr, gold, (2.0 * scale).max(1.0), 4.5 * scale);
+                    p.circle_filled(b, 16.0 * scale, Color32::from_rgba_unmultiplied(245, 158, 11, 34));
+                    p.circle_stroke(b, 16.0 * scale, Stroke::new(4.8 * scale, soft));
+                    p.circle_stroke(b, 16.0 * scale, Stroke::new((2.6 * scale).max(1.2), gold));
+                    let d = b - a; let len = d.length();
+                    if len > 1.0 {
+                        let u = d / len; let pv = Vec2::new(-u.y, u.x);
+                        let s = a + u * (rr + 1.0 * scale); let e = b - u * (17.5 * scale);
+                        if (e - s).dot(u) > 9.0 * scale {
+                            p.line_segment([s, e], Stroke::new(4.8 * scale, soft));
+                            dashed_line(&p, s, e, gold, (2.6 * scale).max(1.2), 7.0 * scale, 5.0 * scale);
+                        }
+                        let tip = b - u * (18.0 * scale); let back = tip - u * (9.5 * scale);
+                        let tri = vec![tip, back + pv * (5.2 * scale), back - pv * (5.2 * scale)];
+                        p.add(egui::Shape::convex_polygon(tri, gold, Stroke::new(1.2 * scale, Color32::from_rgb(255, 253, 248))));
+                    }
+                }
+            }
+            // 7) 已选棋子与合法落点
+            if !v.over {
+                if let Some((sr, sc)) = self.game.selected {
+                    let c = pt(sr, sc);
+                    p.circle_stroke(c, 16.5 * scale, Stroke::new((2.4 * scale).max(1.2), C_GOLD));
+                    for m in &v.legal {
+                        if m.fr == sr && m.fc == sc {
+                            let tgt = pt(m.tr, m.tc);
+                            // 合法落点：不带外圈、不用红色，使用己方棋子当前颜色的小圆点
+                            p.circle_filled(tgt, 4.7 * scale, seat_color(0));
+                        }
+                    }
+                }
+            }
+        }
+
+        // 布阵阶段提示
+        if setup_mode {
+            let hint = format!("布阵预览 · 当前：{} · 点两枚橙方棋子交换位置", self.game.selected_name());
+            p.text(Pos2::new(rect.center().x, rect.bottom() - 8.0), Align2::CENTER_BOTTOM, hint, FontId::new((11.0 * scale).max(9.5), egui::FontFamily::Proportional), C_MUTED);
+        }
+
+        // 8) 悬停与点击
+        let response = ui.interact(rect, ui.id().with("game_board_hit"), Sense::click());
+        let pointer = response.hover_pos().or_else(|| ui.input(|i| i.pointer.hover_pos()));
+        let mut hover_k: Option<usize> = None;
+        if let Some(mouse) = pointer {
+            if rect.contains(mouse) {
+                let mut best = f32::MAX;
+                for k in 0..289usize { if let Some(n) = model.node(k) {
+                    let c = pt(n.r, n.c); let d = (c - mouse).length();
+                    if d < (13.0 * scale).max(7.0) && d < best { best = d; hover_k = Some(k); }
+                }}
+            }
+        }
+        if let Some(k) = hover_k {
+            if let Some(n) = model.node(k) {
+                let c = pt(n.r, n.c);
+                p.circle_stroke(c, (15.0 * scale).max(8.0), Stroke::new(1.4, Color32::from_rgba_unmultiplied(226, 176, 85, 190)));
+                let kind = if n.hq { "大本营" } else if n.camp { "行营" } else if n.center { "九宫节点" } else { "兵站" };
+                let extra = if setup_mode {
+                    let ri = n.r - 11; let ci = n.c - 6;
+                    if ri >= 0 && ri < 6 && ci >= 0 && ci < 5 {
+                        let rows = grid_rows(&self.game.setup_grid);
+                        match layout_char_to_ui(rows[ri as usize][ci as usize], 0) { Some(s) => format!(" · {}", s), None => String::new() }
+                    } else { String::new() }
+                } else if let Some(v) = &view {
+                    match pieces.iter().find(|pc| pc.alive && !pc.dead && pc.r == n.r && pc.c == n.c) {
+                        Some(pc) => match pc.typ { Some(t) if pc.seat == 0 || t >= 1 && t <= 12 => format!(" · {} {}", SEAT_NAME[pc.seat as usize], UNI_NAME[t as usize]), _ => format!(" · {} 暗牌", SEAT_NAME[pc.seat as usize]) },
+                        None => String::new(),
+                    }
+                } else { String::new() };
+                let extra2 = if !setup_mode { if let Some(v) = &view { if let Some(pc) = pieces.iter().find(|pc| pc.alive && !pc.dead && pc.r == n.r && pc.c == n.c) { if let Some(mk) = self.game.marks.get(&pc.id) { format!("{} · 标记 {}", extra, mk) } else { extra.clone() } } else { extra.clone() } } else { extra.clone() } } else { extra.clone() };
+                let _ = response.clone().on_hover_text(format!("{} ({},{}){}（右键棋子可标记）", kind, n.r, n.c, extra2));
+            }
+        }
+        if response.secondary_clicked() {
+            if let Some(k) = hover_k {
+                if let Some(n) = model.node(k) {
+                    if let Some(v) = &view {
+                        if let Some(pc) = v.pieces.iter().find(|pc| pc.alive && !pc.dead && pc.r == n.r && pc.c == n.c).cloned() {
+                            let pos = response.interact_pointer_pos().or_else(|| ui.input(|i| i.pointer.latest_pos())).unwrap_or_else(|| pt(n.r, n.c));
+                            self.game.mark_menu = Some((pc.id, pos));
+                        }
+                    }
+                }
+            }
+        }
+        if response.clicked() {
+            if let Some(k) = hover_k {
+                if let Some(n) = model.node(k) { self.handle_game_board_click(n.r, n.c); }
+            }
+        }
+    }
+
+    fn handle_game_board_click(&mut self, r: i32, c: i32) {
+        self.game.mark_menu = None;
+        // 布阵阶段：点两枚己方橙方棋子交换位置
+        if self.game.view.is_none() {
+            let ri = r - 11; let ci = c - 6;
+            if ri < 0 || ri > 5 || ci < 0 || ci > 4 { return; }
+            if is_layout_camp(ri as usize, ci as usize) { self.toast("行营格不能摆子"); return; }
+            let rows = grid_rows(&self.game.setup_grid);
+            if rows[ri as usize][ci as usize] == '.' { return; }
+            let cur = (ri as usize, ci as usize);
+            let cur_ui = (r, c);
+            if let Some(prev) = self.game.setup_sel {
+                if prev == cur_ui { self.game.setup_sel = None; return; }
+                let prev_g = ((prev.0 - 11) as usize, (prev.1 - 6) as usize);
+                match swap_layout_pieces(&self.game.setup_grid, prev_g, cur) {
+                    Ok(new_grid) => {
+                        self.game.setup_grid = new_grid;
+                        self.game.layout_key = None;
+                        self.game.setup_sel = None;
+                        self.toast("已交换两枚棋子；当前为自定义布阵，可点保存");
+                    }
+                    Err(e) => {
+                        self.game.setup_sel = Some((r, c));
+                        self.toast(format!("不能这样换：{}", e));
+                    }
+                }
+            } else {
+                self.game.setup_sel = Some((r, c));
+            }
+            return;
+        }
+        let Some(v) = self.game.view.clone() else { return; };
+        if self.game.pending.is_some() { return; }
+        if v.phase != "play" || v.over || v.turn_seat != 0 || v.eliminated[0] { return; }
+        if let Some((sr, sc)) = self.game.selected {
+            if v.legal.iter().any(|m| m.fr == sr && m.fc == sc && m.tr == r && m.tc == c) {
+                self.submit_game_move(sr, sc, r, c);
+                return;
+            }
+        }
+        if let Some(p) = v.pieces.iter().find(|pc| pc.alive && !pc.dead && pc.r == r && pc.c == c) {
+            if p.seat == 0 {
+                if v.legal.iter().any(|m| m.fr == r && m.fc == c) {
+                    self.game.selected = Some((r, c));
+                } else {
+                    self.game.selected = None;
+                    self.toast("这枚棋子当前没有合法走法");
+                }
+            } else {
+                self.game.selected = None;
+                self.toast("请选择己方橙方棋子");
+            }
+        } else {
+            self.game.selected = None;
+        }
     }
 }

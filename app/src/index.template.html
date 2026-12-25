@@ -7,6 +7,7 @@
 <title>烽火复盘 · 四国军棋</title>
 <style>
 /*__STYLE__*/
+/*__GAME_UI_CSS__*/
 </style>
 </head>
 <body>
@@ -24,6 +25,7 @@
         </div>
       </div>
       <div class="top-actions">
+        <button id="btnModeGame" class="ghost-pill" title="单机四国军棋（下棋）" style="border-color:#e7c98d;background:#fbf1dc;color:#7a5115;font-weight:800">下棋</button>
         <button id="btnSwitchGame" class="ghost-pill switch-pill" title="切换棋谱 / 本地棋谱库（支持搜索、筛选、导入）"><span class="switch-ico">☷</span><span class="switch-text">切换棋谱</span><span id="libBadge" class="lib-badge" style="display:none">0</span></button>
         <button id="btnRevealAll" class="ghost-pill reveal-pill" title="一键显示/隐藏四家军衔（V）"><span class="reveal-eye">◉</span><span class="reveal-full">显示军衔</span><span class="reveal-short">军衔</span></button>
         <button id="btnOpen" class="ghost-pill" title="批量选择 .jqh / .jgs 复盘文件（也可以直接把文件拖进窗口）">批量导入</button>
@@ -163,6 +165,7 @@
             <button data-view="grid" title="图标显示">▦</button>
           </div>
           <button id="libFolder" class="lib-btn folder" style="display:none" title="选择手机里的文件夹，自动递归导入其中全部 .jqh / .jgs">导入文件夹</button>
+          <button id="btnModeGameLib" class="lib-btn primary" title="打开单机四国军棋（下棋功能页）">下棋</button>
           <button id="libImport" class="lib-btn primary" title="一次选择多局棋谱文件">＋ 导入</button>
           <button id="libClose" class="lib-btn ghost" title="关闭并返回棋盘">返回</button>
         </div>
@@ -324,8 +327,8 @@
         <div class="about-hero">
           <img class="about-logo" src="__ICON_DATA__" alt="">
           <div class="about-hero-text">
-            <div class="about-name">烽火复盘<span class="about-ver" id="aboutVersion">v4.1.5</span></div>
-            <div class="about-desc">四国军棋棋谱复盘 · 完全离线的本地工具</div>
+            <div class="about-name">烽火复盘<span class="about-ver" id="aboutVersion">v5.2.4</span></div>
+            <div class="about-desc">四国军棋棋谱复盘 · 单机暗棋对弈 · 完全离线的本地工具</div>
             <div class="about-author">作者：<b>modou (xiaoxu-soul)</b></div>
           </div>
         </div>
@@ -342,19 +345,60 @@
 
 </div>
 
+<!-- 单机四国军棋（下棋功能页覆盖层：不跳页，直接盖在复盘页上方） -->
+<div id="gameRoot">
+  <div id="gStage">
+    <header class="g-top">
+      <div class="g-brand">
+        <div class="g-logo"><img src="__ICON_DATA__" alt="烽火复盘"></div>
+        <div class="g-title-wrap">
+          <div class="g-title-row"><h1>烽火复盘</h1><span class="g-tag">四国军棋</span></div>
+          <div class="g-sub" id="gSub">单机四国 · 选布局和玩法，然后开始对局</div>
+        </div>
+      </div>
+      <div class="g-actions" id="gActions"></div>
+    </header>
+    <aside class="g-panel" id="gLeft"></aside>
+    <section id="gBoardWrap">
+      <div id="gBoardFit">
+        <svg id="gBoardSvg" viewBox="0 0 675 624" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div id="gCasLayer"></div>
+        <div id="gPiecesLayer"></div>
+        <svg id="gOverlaySvg" viewBox="0 0 675 624" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+    </section>
+    <aside class="g-panel" id="gRight"></aside>
+    <div id="gToast"></div>
+    <div id="gModalWrap"></div>
+    <div id="gMarkWrap"></div>
+  </div>
+</div>
+
 <!-- 伤亡棋子右键菜单（放在舞台外，避免被整体缩放） -->
 <div id="ctxMenu" class="ctx-menu hidden" role="menu"></div>
 <script>
 /*__SAMPLES__*/
 </script>
+<script>
+/*__LAYOUTS__*/
+</script>
 <script id="fenghuoScript">
 /*__FENGHUO__*/
+</script>
+<script id="setupsScript">
+/*__SETUPS__*/
+</script>
+<script id="gameBridgeScript">
+/*__GAME_BRIDGE__*/
 </script>
 <script id="engineScript">
 /*__ENGINE__*/
 </script>
 <script>
 /*__APP__*/
+</script>
+<script id="gameUiScript">
+/*__GAME_UI__*/
 </script>
 </body>
 </html>

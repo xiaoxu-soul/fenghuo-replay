@@ -21,4 +21,13 @@ native/.cargo/
 *.png
 !docs/screenshots/
 !docs/screenshots/*.png
+!app/src/icon.png
+!android/res/mipmap-*/
+!android/res/mipmap-*/**/*.png
 shots/
+
+# 本地签名与临时备份
+*.keystore
+*.jks
+app/src/*_backup.*
+app/src/index_v2_backup.html

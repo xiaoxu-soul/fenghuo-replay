@@ -2,6 +2,7 @@
 
 mod model;
 mod engine_host;
+mod game_host;
 mod app;
 
 use eframe::egui;
@@ -12,12 +13,22 @@ fn main() {
         run_selftest();
         return;
     }
+    if args.iter().any(|a| a == "--game-selftest") {
+        if let Err(e) = game_host::selftest() { eprintln!("GAME SELFTEST FAIL: {}", e); std::process::exit(1); }
+        return;
+    }
     let files: Vec<String> = args.iter().skip(1).filter(|a| !a.starts_with("--")).cloned().collect();
+    let icon = {
+        let rgba = image::load_from_memory(include_bytes!("../assets/icon.png")).expect("icon").to_rgba8();
+        let (w, h) = (rgba.width(), rgba.height());
+        egui::IconData { rgba: rgba.into_raw(), width: w, height: h }
+    };
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("烽火复盘")
             .with_inner_size([1200.0, 760.0])
-            .with_min_inner_size([900.0, 600.0]),
+            .with_min_inner_size([900.0, 600.0])
+            .with_icon(icon),
         ..Default::default()
     };
     let res = eframe::run_native("烽火复盘", options, Box::new(move |cc| Ok(Box::new(app::ReplayApp::new(cc, files)))));

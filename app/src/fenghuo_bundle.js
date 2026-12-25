@@ -332,7 +332,7 @@
       ['s0r1c1', 's1r1c5'], ['s0r1c5', 's3r1c1'],
       ['s1r1c1', 's2r1c5'], ['s2r1c1', 's3r1c5']
     ].forEach(function (p) { edges.push({ a: p[0], b: p[1], kind: 'rail' }); });
-    // 铁路（锋线中路直连边宫；中线桥与锋线相交为直角，边宫向中宫方向为直通）
+    // 公路（锋线中路直连边宫）
     edges.push({ a: 's0r1c3', b: 'x-S', kind: 'rail' }); edges.push({ a: 's1r1c3', b: 'x-W', kind: 'rail' });
     edges.push({ a: 's2r1c3', b: 'x-N', kind: 'rail' }); edges.push({ a: 's3r1c3', b: 'x-E', kind: 'rail' });
 
@@ -347,21 +347,25 @@
     star('x-SE', 'x-E', 's0r1c5', 'x-S', 's3r1c1');
     star('x-NW', 's2r1c5', 'x-W', 's1r1c1', 'x-N');
     star('x-NE', 's2r1c1', 'x-E', 'x-N', 's3r1c5');
-    // 边宫（4条铁路）：沿环线两星位直通；锋线中点—边宫—中宫直通；其余转向为直角
-    function bian(id, w, e, c, frontNb) {
+    // 边宫（3条铁路 + 1条公路）：沿环线两星位直通；向中宫为直角
+    function bian(id, w, e, c, railNb) {
       turns[id] = {};
       turns[id][w + '|' + e] = 'str';
-      turns[id][frontNb + '|' + c] = 'str';
-      [w, e].forEach(function (a) {
-        [c, frontNb].forEach(function (b) {
-          if (a !== b) turns[id][a + '|' + b] = 'rt';
-        });
-      });
+      turns[id][railNb + '|' + c] = 'str';
+      turns[id][w + '|' + c] = 'rt'; turns[id][e + '|' + c] = 'rt';
+      turns[id][w + '|' + railNb] = 'rt'; turns[id][e + '|' + railNb] = 'rt';
     }
     bian('x-S', 'x-SW', 'x-SE', 'x-C', 's0r1c3');
     bian('x-N', 'x-NW', 'x-NE', 'x-C', 's2r1c3');
     bian('x-W', 'x-SW', 'x-NW', 'x-C', 's1r1c3');
     bian('x-E', 'x-SE', 'x-NE', 'x-C', 's3r1c3');
+    // 锋线中点与边宫直连（铁路）：锋线横线直通，转入中央为直角
+    [['s0r1c3', 's0r1c2', 's0r1c4', 'x-S'], ['s1r1c3', 's1r1c2', 's1r1c4', 'x-W'],
+     ['s2r1c3', 's2r1c2', 's2r1c4', 'x-N'], ['s3r1c3', 's3r1c2', 's3r1c4', 'x-E']].forEach(function (j) {
+      turns[j[0]] = {};
+      turns[j[0]][j[1] + '|' + j[2]] = 'str';
+      turns[j[0]][j[1] + '|' + j[3]] = 'rt'; turns[j[0]][j[2] + '|' + j[3]] = 'rt';
+    });
     // 中宫（4铁路）：南北直通、东西直通，交叉直角
     turns['x-C'] = {
       'x-N|x-S': 'str', 'x-W|x-E': 'str',
@@ -386,16 +390,6 @@
       turns[cell][diagNb + '|' + starNb] = 'rt';
     }
     for (let seat = 0; seat <= 3; seat++) { campCorner(seat, 'L'); campCorner(seat, 'R'); }
-    // 各方锋线中点 T 枢纽：锋线左右直通；转入中央中线桥为直角，只有工兵可转弯。
-    const midPalace = { 0: 'x-S', 1: 'x-W', 2: 'x-N', 3: 'x-E' };
-    for (let seat = 0; seat <= 3; seat++) {
-      const cell = cid(seat, 1, 3);
-      const left = cid(seat, 1, 2), right = cid(seat, 1, 4), palace = midPalace[seat];
-      turns[cell] = {};
-      turns[cell][left + '|' + right] = 'str';
-      turns[cell][left + '|' + palace] = 'rt';
-      turns[cell][right + '|' + palace] = 'rt';
-    }
     // 各方第 5 行角 L 枢纽：边路纵线与第 5 行横线直角（4 方 × 2）
     for (let seat = 0; seat <= 3; seat++) {
       turns[cid(seat, 5, 1)] = {};
@@ -1740,16 +1734,21 @@
         b.mustBeSpecial = b.mustBeSpecial || false;   // 也可能是炸弹/雷/旗
       }
     }
-    // b. 攻方获胜 + 守方阵亡 → L2 揭示守方军衔 → 记录确定军衔
+    // b. 攻方获胜 + 守方阵亡：
+    //    若阵亡的是己方明牌子，只能推出敌方存活攻子严格更强；若阵亡的是敌方明牌子，记录该阵亡子军衔。
     if (!ev.atkDies && ev.defDies && ev.defKind) {
-      const targetId = defIsMine ? ev.atkId : ev.defId;
-      const targetSide = defIsMine ? ev.atkSide : ev.defSide;
-      if (targetSide !== mySeat) {
+      const rank = C.PIECE_MAP[ev.defKind] ? C.PIECE_MAP[ev.defKind].rank : 0;
+      if (defIsMine && !atkIsMine && ev.result === 'win' && rank > 0) {
         const rb = this.rankBounds = this.rankBounds || {};
-        const b = rb[targetId] = rb[targetId] || { minRank: 0, maxRank: 40, mustBeSpecial: false };
-        const rank = C.PIECE_MAP[ev.defKind] ? C.PIECE_MAP[ev.defKind].rank : 0;
-        b.minRank = Math.max(b.minRank, rank);
-        b.maxRank = Math.min(b.maxRank, rank);
+        const b = rb[ev.atkId] = rb[ev.atkId] || { minRank: 0, maxRank: 40, mustBeSpecial: false };
+        b.minRank = Math.max(b.minRank, rank + 1);
+      } else if (!defIsMine) {
+        const rb = this.rankBounds = this.rankBounds || {};
+        const b = rb[ev.defId] = rb[ev.defId] || { minRank: 0, maxRank: 40, mustBeSpecial: false };
+        if (rank > 0) {
+          b.minRank = Math.max(b.minRank, rank);
+          b.maxRank = Math.min(b.maxRank, rank);
+        }
       }
     }
     // c. 同归于尽 → L2 揭示双方军衔 → 记录确定军衔 + 疑似炸弹
@@ -4436,6 +4435,15 @@
     }
     this.memory.observeUpdate({ obs: obs, board: this.board, occ: buildOcc(obs, this.board), byId: byIdOf(obs) }, null);
     this.memory.refreshPositions({ obs: obs, board: this.board, occ: buildOcc(obs, this.board), byId: byIdOf(obs) });
+    // 桥接层证据链只给军衔区间/特殊行为约束，不写入真实 kind。
+    if (obs.__intel && obs.__intel.memory && this.memory.rankBounds) {
+      Object.keys(obs.__intel.memory).forEach(id => {
+        const b = obs.__intel.memory[id], old = this.memory.rankBounds[id] || { minRank: 0, maxRank: 99, mustBeSpecial: false };
+        old.minRank = Math.max(old.minRank || 0, b.minRank || 0);
+        old.maxRank = Math.min(old.maxRank == null ? 99 : old.maxRank, b.maxRank == null ? 99 : b.maxRank);
+        this.memory.rankBounds[id] = old;
+      });
+    }
     const gen = Search.solve({
       obs: obs, board: this.board, params: this.params,
       memory: this.memory, persona: this.persona, rng: this.rng, blacklist: this.blacklist,
@@ -5076,7 +5084,7 @@ addEdgeId('s3r1c1', 'x-SE', 1); addEdgeId('s3r1c5', 'x-NE', 1);
 /* 四国交界外切弧形铁路 */
 addEdgeId('s0r1c1', 's1r1c5', 1); addEdgeId('s0r1c5', 's3r1c1', 1);
 addEdgeId('s1r1c1', 's2r1c5', 1); addEdgeId('s2r1c1', 's3r1c5', 1);
-/* 铁路：锋线中路 → 边宫 */
+/* 公路：锋线中路 → 边宫 */
 addEdgeId('s0r1c3', 'x-S', 1); addEdgeId('s1r1c3', 'x-W', 1);
 addEdgeId('s2r1c3', 'x-N', 1); addEdgeId('s3r1c3', 'x-E', 1);
 
@@ -5099,21 +5107,27 @@ star('x-SW', 'x-W', 's0r1c1', 's1r1c5', 'x-S');
 star('x-SE', 'x-E', 's0r1c5', 'x-S', 's3r1c1');
 star('x-NW', 's2r1c5', 'x-W', 's1r1c1', 'x-N');
 star('x-NE', 's2r1c1', 'x-E', 'x-N', 's3r1c5');
-/* 边宫：环线两星位直通，锋线中点—边宫—中宫直通，其余转向为直角 */
-function bian(id, w, e, c, frontNb) {
-  const C_ = idIdx(id), W_ = idIdx(w), E_ = idIdx(e), X_ = idIdx(c), R_ = idIdx(frontNb);
+/* 边宫 */
+function bian(id, w, e, c, railNb) {
+  const C_ = idIdx(id), W_ = idIdx(w), E_ = idIdx(e), X_ = idIdx(c), R_ = idIdx(railNb);
   setTurn(C_, W_, E_, 'str');
   setTurn(C_, R_, X_, 'str');
-  [W_, E_].forEach((A_) => {
-    [X_, R_].forEach((B_) => {
-      if (A_ !== B_) setTurn(C_, A_, B_, 'rt');
-    });
-  });
+  setTurn(C_, W_, X_, 'rt'); setTurn(C_, E_, X_, 'rt');
+  setTurn(C_, W_, R_, 'rt'); setTurn(C_, E_, R_, 'rt');
 }
 bian('x-S', 'x-SW', 'x-SE', 'x-C', 's0r1c3');
 bian('x-N', 'x-NW', 'x-NE', 'x-C', 's2r1c3');
 bian('x-W', 'x-SW', 'x-NW', 'x-C', 's1r1c3');
 bian('x-E', 'x-SE', 'x-NE', 'x-C', 's3r1c3');
+/* 锋线中点与边宫直连（铁路） */
+{
+  const midBian = { 0: 'x-S', 1: 'x-W', 2: 'x-N', 3: 'x-E' };
+  for (let seat = 0; seat < 4; seat++) {
+    const m = idx4(seat, 1, 3), l = idx4(seat, 1, 2), r = idx4(seat, 1, 4), x = idIdx(midBian[seat]);
+    setTurn(m, l, r, 'str');
+    setTurn(m, l, x, 'rt'); setTurn(m, r, x, 'rt');
+  }
+}
 /* 中宫 */
 {
   const C_ = idIdx('x-C');
@@ -5152,18 +5166,6 @@ for (let seat = 0; seat < 4; seat++) {
   /* 第 5 行角 L 枢纽 */
   setTurn(idx4(seat, 5, 1), idx4(seat, 4, 1), idx4(seat, 5, 2), 'rt');
   setTurn(idx4(seat, 5, 5), idx4(seat, 4, 5), idx4(seat, 5, 4), 'rt');
-}
-/* 锋线中点 T 枢纽：锋线直通，转入中线桥为直角 */
-{
-  const midPalace = ['x-S', 'x-W', 'x-N', 'x-E'];
-  for (let seat = 0; seat < 4; seat++) {
-    const cell = idx4(seat, 1, 3);
-    const left = idx4(seat, 1, 2), right = idx4(seat, 1, 4);
-    const palace = idIdx(midPalace[seat]);
-    setTurn(cell, left, right, 'str');
-    setTurn(cell, left, palace, 'rt');
-    setTurn(cell, right, palace, 'rt');
-  }
 }
 
 /* ---------- 邻接表 ---------- */
@@ -7307,6 +7309,15 @@ class Belief4 {
       }
       idsBySeat[s].push(p.id);
       allIds.add(p.id);
+      // 桥接层证据链只收窄候选集合，不把推断结果写成真实军衔。
+      if (p.inf) {
+        if (p.inf.rankGt) rec.minRank = Math.max(rec.minRank || 0, p.inf.rankGt);
+        if (p.inf.railEngineer || p.inf.mineEngineer) {
+          rec.engOnly = true;
+          rec.mask &= GB_BIT;
+        }
+        if (p.inf.highExhausted) rec.mask &= ~(1 | 2);
+      }
       if (p.kind) {
         const k = NAME_KIND[p.kind];
         rec.exact = k;
@@ -7347,9 +7358,11 @@ class Belief4 {
       // 反推约束与配额冲突时以配额为准（例如三枚雷已全部确认阵亡）
       if (this.forcedMines[s] && (rem[11] <= 0 || (obs.eliminated && obs.eliminated[s]))) delete this.forcedMines[s];
 
-      // 工兵职能继承候选（与引擎规则一致）
+      // 工兵职能继承候选：关闭继承时，排雷/铁路转弯证据只能对应原生工兵。
       let roleKind = 0;
-      if (aliveKnown[s][9] + rem[9] > 0) roleKind = 9;
+      if (sw.engineerInheritance === false) {
+        if (aliveKnown[s][9] + rem[9] > 0) roleKind = 9;
+      } else if (aliveKnown[s][9] + rem[9] > 0) roleKind = 9;
       else for (let k = 8; k >= 1; k--) if (aliveKnown[s][k] + rem[k] > 0) { roleKind = k; break; }
 
       const unk = [];
@@ -9658,6 +9671,25 @@ function chooseDark(obs, board, opts) {
   let cand = genMoves(pub, side).filter(m => !m.suicide);
   if (!cand.length) cand = genMoves(pub, side);
   if (!cand.length) return null;
+  // 严格暗棋防拒步：敌方大本营暗子可能是军旗，雷未清时强攻会被规则拒绝。
+  // 根候选直接剔除这些格，避免引擎反复选到非法棋而只能随机兜底。
+  if (!obs.sw || obs.sw.flagNeedMinesCleared !== false) {
+    const obsAt = {};
+    for (const p of obs.pieces) if (p.alive) obsAt[p.cell] = p;
+    const risky = {};
+    for (const cell of board.cells) {
+      if (cell.type !== C.CELL.HQ || cell.owner < 0) continue;
+      const ts = cell.owner;
+      if (ts === side || isAlly(pub, side, ts)) continue;
+      const mi = obs.mineCounts && obs.mineCounts[ts] != null ? Number(obs.mineCounts[ts]) : 1;
+      if (mi <= 0) continue;
+      const op = obsAt[cell.id];
+      if (!op) continue;
+      if (!op.kind || op.kind === 'junqi' || (obs.flagCells && obs.flagCells[ts] === cell.id)) risky[cell.id] = 1;
+    }
+    const safe = cand.filter(m => !risky[m.to]);
+    if (safe.length) cand = safe;
+  }
   const key = m => m.from + '>' + m.to;
   const acc = new Map();
   cand.forEach(m => acc.set(key(m), { move: m, total: 0, n: 0, imm: battleValue(pub, m) }));

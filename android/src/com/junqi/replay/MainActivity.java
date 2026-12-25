@@ -28,8 +28,11 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStreamWriter;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -95,7 +98,7 @@ public class MainActivity extends Activity {
         s.setUseWideViewPort(true);
         s.setLoadWithOverviewMode(true);
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);
-        s.setUserAgentString(s.getUserAgentString() + " JunqiReplayApp/4.1.5");
+        s.setUserAgentString(s.getUserAgentString() + " JunqiReplayApp/5.2.4");
 
         webView.addJavascriptInterface(new Bridge(), "AndroidBridge");
 
@@ -221,8 +224,48 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getVersion() {
-            return "4.1.5";
+            return "5.2.4";
         }
+
+        @JavascriptInterface
+        public void shareTextFile(final String requestedName, final String content) {
+            try {
+                final File dir = new File(getCacheDir(), "shared_exports");
+                if (!dir.exists() && !dir.mkdirs()) throw new IOException("cannot create export dir");
+                String safe = sanitizeExportName(requestedName);
+                File file = new File(dir, safe);
+                OutputStreamWriter w = new OutputStreamWriter(new FileOutputStream(file), Charset.forName("UTF-8"));
+                try { w.write(content == null ? "" : content); } finally { w.close(); }
+                final Uri uri = Uri.parse("content://" + ExportProvider.AUTHORITY + "/exports/" + Uri.encode(file.getName()));
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            Intent send = new Intent(Intent.ACTION_SEND);
+                            send.setType("application/json");
+                            send.putExtra(Intent.EXTRA_STREAM, uri);
+                            send.putExtra(Intent.EXTRA_SUBJECT, file.getName());
+                            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            startActivity(Intent.createChooser(send, "分享棋谱文件"));
+                        } catch (Exception e) {
+                            Log.e(TAG, "share export failed", e);
+                            toast("系统分享失败，可改用截图或复制棋谱");
+                        }
+                    }
+                });
+            } catch (Exception e) {
+                Log.e(TAG, "write export failed", e);
+                toast("导出棋谱失败：" + e.getMessage());
+            }
+        }
+    }
+
+    private String sanitizeExportName(String name) {
+        String base = name == null ? "烽火军棋棋谱.json" : baseName(name);
+        base = base.replaceAll("[\\\\/:*?\"<>|]", "_");
+        if (base.length() > 120) base = base.substring(base.length() - 120);
+        if (!base.toLowerCase(Locale.ROOT).endsWith(".json")) base += ".json";
+        return base;
     }
 
     private void openFolderPicker() {
@@ -365,7 +408,7 @@ public class MainActivity extends Activity {
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
-                    toast("没有找到可导入的 .jqh / .jgs 棋谱；ZIP 请确认未加密且压缩包内包含棋谱文件");
+                    toast("没有找到可导入的 .jqh / .jgs / .json 棋谱；ZIP 请确认未加密且压缩包内包含棋谱文件");
                     evaluateJs("window.__nativeEmptyImport && window.__nativeEmptyImport()");
                 }
             });
@@ -453,7 +496,7 @@ public class MainActivity extends Activity {
     private boolean isChessName(String name) {
         if (name == null) return false;
         String lower = name.toLowerCase(Locale.ROOT);
-        return lower.endsWith(".jqh") || lower.endsWith(".jgs");
+        return lower.endsWith(".jqh") || lower.endsWith(".jgs") || lower.endsWith(".json");
     }
 
     private boolean isZipName(String name) {
@@ -566,7 +609,7 @@ public class MainActivity extends Activity {
                 if (entryCount[0] > MAX_ZIP_ENTRIES) throw new IOException("zip has too many entries");
 
                 String lower = base.toLowerCase(Locale.ROOT);
-                if (lower.endsWith(".jqh") || lower.endsWith(".jgs")) {
+                if (lower.endsWith(".jqh") || lower.endsWith(".jgs") || lower.endsWith(".json")) {
                     byte[] data = readBounded(zin, MAX_CHESS_BYTES);
                     totalBytes[0] += data.length;
                     if (totalBytes[0] > MAX_ZIP_TOTAL_BYTES) throw new IOException("zip expanded too large");

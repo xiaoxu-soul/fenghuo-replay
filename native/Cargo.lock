@@ -652,7 +652,7 @@ dependencies = [
 
 [[package]]
 name = "fenghuo_replay"
-version = "4.0.5"
+version = "5.2.4"
 dependencies = [
  "eframe",
  "encoding_rs",
