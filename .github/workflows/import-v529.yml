@@ -1,0 +1,32 @@
+name: import-v529
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/import-v529.yml
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Download and extract v5.2.9 source
+        run: |
+          curl -L --fail -o /tmp/fenghuo-v5.2.9-source.zip "https://aka.doubaocdn.com/s/rTePnWbRnB"
+          unzip -o /tmp/fenghuo-v5.2.9-source.zip -d .
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "fix(v5.2.9): 拦截AI工兵无收益撞子并增加铁路拐弯暴露代价"
+            git push
+          fi
