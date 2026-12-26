@@ -1220,7 +1220,11 @@
             kn.known[flag.id] = 'junqi';
           });
           this._shareTeamIntel();
-          ev.flagReveal = { side: side, cell: cell };
+          const reveal = { side: side, cell: cell };
+          // 同一步双方司令同时阵亡时保留全部亮旗方，避免 ev.flagReveal 被后写的覆盖。
+          if (!ev.flagReveals) ev.flagReveals = [];
+          ev.flagReveals.push(reveal);
+          ev.flagReveal = reveal;
         }
       }
     });
@@ -1396,7 +1400,9 @@
         defKind: defKnown ? b.defKind : null,
         result: b.result,
         atkDies: b.atkDies, defDies: b.defDies,
-        cell: b.cell
+        cell: b.cell,
+        flagReveals: ev.flagReveals ? ev.flagReveals.map(x => ({ side: x.side, cell: x.cell })) :
+          (ev.flagReveal ? [{ side: ev.flagReveal.side, cell: ev.flagReveal.cell }] : [])
       });
     }
     return out;
@@ -1909,6 +1915,9 @@
       } else if (p.kind) {
         // L2 下吃子方会获知败方身份；已公开阵亡的军衔不能再采样给存活暗子。
         knownDead[p.kind] = (knownDead[p.kind] || 0) + 1;
+      } else if (p.inf && p.inf.exactKind) {
+        // v5.2.8：公开披露确定的阵亡棋子（如工兵排雷后的地雷）也计入已明阵亡。
+        knownDead[p.inf.exactKind] = (knownDead[p.inf.exactKind] || 0) + 1;
       } else {
         deadUnknown++;
       }
@@ -1944,6 +1953,16 @@
       if (cell.type !== 'hq' && k === 'junqi') return;                            // 军旗只在大本营
       if (cell.type === 'camp' && (k === 'dilei' || k === 'junqi')) return;      // 行营不能有雷/旗，但可进普通子
       if ((k === 'dilei' || k === 'junqi') && piece.hasMoved) return;
+      // v5.2.8：桥接层公开披露的候选集合/排除项直接约束暗子先验
+      const inf = piece.inf || {};
+      const infRank = C.PIECE_MAP[k] ? C.PIECE_MAP[k].rank : -99;
+      if (inf.exactKind && k !== inf.exactKind) return;
+      if (inf.allowedKinds && inf.allowedKinds.length && inf.allowedKinds.indexOf(k) < 0) return;
+      if (inf.ordinary && infRank < 0) return;
+      if (inf.notMine && k === 'dilei') return;
+      if (inf.notBomb && k === 'zhadan') return;
+      if (inf.notFlag && k === 'junqi') return;
+      if (inf.rankGt && (infRank < 0 || infRank <= inf.rankGt)) return;
       // v1.1.8 P0：rankBounds 过滤（已推断军衔区间外的军衔不进入分布）
       if (this._memory && this._memory.rankBounds && this._memory.rankBounds[piece.id]) {
         const rb = this._memory.rankBounds[piece.id];
@@ -2069,7 +2088,7 @@
         for (let i = 0; i < slots.length; i++) {
           const p = slots[i];
           if (assign[p.id]) continue;
-          let pick = null;
+          const allowedIdx = [];
           for (let b = 0; b < bag.length; b++) {
             const k = bag[b];
             const cell = this.board.cells[this.board.idx[p.cell]];
@@ -2077,10 +2096,19 @@
             const badKind = p.hasMoved && (k === 'dilei' || k === 'junqi');        // 动过的子不可能是雷/旗
             const badFlag = k === 'junqi' && cell.type !== 'hq';                    // 军旗只在大本营
             const badMineRow = k === 'dilei' && cell.row < (sw.mineMinRow || 5);  // 雷只在最后两行
-            const badBombRow = k === 'zhadan' && cell.row === (sw.bombBannedRow || 1); // 炸弹不摆锋线
+            const badBombRow = k === 'zhadan' && !p.hasMoved && cell.row === (sw.bombBannedRow || 1); // 炸弹不摆锋线（仅初始布阵）
             const badCamp = cell.type === 'camp' && (k === 'dilei' || k === 'junqi'); // 行营不能有雷/旗
             // rankBounds 过滤（v1.1.8 P0）：已推断军衔区间外的不采
             let badBounds = false;
+            const inf = p.inf || {};
+            const infRank = C.PIECE_MAP[k] ? C.PIECE_MAP[k].rank : -99;
+            if (inf.exactKind && k !== inf.exactKind) badBounds = true;
+            if (inf.allowedKinds && inf.allowedKinds.length && inf.allowedKinds.indexOf(k) < 0) badBounds = true;
+            if (inf.ordinary && infRank < 0) badBounds = true;
+            if (inf.notMine && k === 'dilei') badBounds = true;
+            if (inf.notBomb && k === 'zhadan') badBounds = true;
+            if (inf.notFlag && k === 'junqi') badBounds = true;
+            if (inf.rankGt && (infRank < 0 || infRank <= inf.rankGt)) badBounds = true;
             if (memory && memory.rankBounds && memory.rankBounds[p.id]) {
               const rb = memory.rankBounds[p.id];
               const rank = C.PIECE_MAP[k] ? C.PIECE_MAP[k].rank : -99;
@@ -2089,10 +2117,13 @@
               else if (rank < rb.minRank || rank > rb.maxRank) badBounds = true;  // 区间外
             }
             if (!badKind && !badFlag && !badMineRow && !badBombRow && !badCamp && !badBounds) {
-              pick = k; bag.splice(b, 1); break;
+              allowedIdx.push(b);
             }
           }
-          if (!pick) { ok = false; break; }
+          if (!allowedIdx.length) { ok = false; break; }
+          // 在所有合法余牌中均匀抽一张，避免按背包顺序“先到先得”把地雷堆到后排首个格。
+          const ai = allowedIdx[Math.floor(rng() * allowedIdx.length)];
+          const pick = bag[ai]; bag.splice(ai, 1);
           assign[p.id] = pick;
         }
         if (!ok) continue;
@@ -7317,9 +7348,15 @@ class Belief4 {
       const rec = this._rec(p.id);
       if (p.hasMoved) rec.seenMoved = true;
       if (!p.alive) {
-        if (!p.kind && rec.exact) {
-          // 交战推断已确定阵亡子军衔
-          deadKnown[s][rec.exact]++;
+        if (!p.kind) {
+          if (rec.exact) {
+            // 交战推断已确定阵亡子军衔
+            deadKnown[s][rec.exact]++;
+          } else if (p.inf && p.inf.exactKind) {
+            // v5.2.8：公开披露确定的阵亡棋子（如工兵排雷后的地雷）
+            const ekd = NAME_KIND[p.inf.exactKind] || 0;
+            if (ekd) deadKnown[s][ekd]++;
+          }
         }
         continue;
       }
@@ -7327,7 +7364,23 @@ class Belief4 {
       allIds.add(p.id);
       // 桥接层证据链只收窄候选集合，不把推断结果写成真实军衔。
       if (p.inf) {
-        if (p.inf.rankGt) rec.minRank = Math.max(rec.minRank || 0, p.inf.rankGt);
+        if (p.inf.exactKind) {
+          const ek = NAME_KIND[p.inf.exactKind] || 0;
+          if (ek) { rec.exact = ek; rec.mask &= (1 << (ek - 1)); }
+        }
+        if (p.inf.allowedKinds && p.inf.allowedKinds.length) {
+          let am = 0;
+          for (const kk of p.inf.allowedKinds) { const kv = NAME_KIND[kk] || 0; if (kv) am |= 1 << (kv - 1); }
+          if (am) rec.mask &= am;
+        }
+        if (p.inf.ordinary) rec.mask &= (REG_MASK | GB_BIT);
+        if (p.inf.notMine) rec.mask &= ~MINE_BIT;
+        if (p.inf.notBomb) rec.mask &= ~BOMB_BIT;
+        if (p.inf.notFlag) rec.mask &= ~FLAG_BIT;
+        if (p.inf.rankGt) {
+          rec.minRank = Math.max(rec.minRank || 0, p.inf.rankGt);
+          if (p.inf.rankGt >= 32) rec.mask &= REG_MASK;
+        }
         if (p.inf.railEngineer || p.inf.mineEngineer) {
           rec.engOnly = true;
           rec.mask &= GB_BIT;
@@ -9641,6 +9694,7 @@ function determinize(obs, board, rng, memory) {
       if (p.side !== s) return;
       if (p.alive) { if (p.kind) avail[p.kind] = (avail[p.kind] || 0) + 1; }
       else if (p.kind) dead[p.kind] = (dead[p.kind] || 0) + 1;
+      else if (p.inf && p.inf.exactKind) dead[p.inf.exactKind] = (dead[p.inf.exactKind] || 0) + 1;
     });
     const pool = {};
     C.PIECE_ORDER.forEach(k => {
@@ -9670,24 +9724,34 @@ function determinize(obs, board, rng, memory) {
       for (const p of unknown) {
         if (assign[p.id]) continue;
         const cell = board.cells[board.idx[p.cell]];
-        let pick = null;
+        const allowedIdx = [];
         for (let b = 0; b < bag.length; b++) {
           const k = bag[b];
           if (p.hasMoved && (k === 'dilei' || k === 'junqi')) continue;
           if (k === 'junqi' && cell.type !== C.CELL.HQ) continue;
           if (k === 'dilei' && cell.row < (sw.mineMinRow || 5)) continue;
-          if (k === 'zhadan' && cell.row === (sw.bombBannedRow || 1)) continue;
+          if (k === 'zhadan' && !p.hasMoved && cell.row === (sw.bombBannedRow || 1)) continue;
           if (cell.type === C.CELL.CAMP && (k === 'dilei' || k === 'junqi')) continue;
+          const inf = p.inf || {};
+          const infRank = C.PIECE_MAP[k] ? C.PIECE_MAP[k].rank : -99;
+          if (inf.exactKind && k !== inf.exactKind) continue;
+          if (inf.allowedKinds && inf.allowedKinds.length && inf.allowedKinds.indexOf(k) < 0) continue;
+          if (inf.ordinary && infRank < 0) continue;
+          if (inf.notMine && k === 'dilei') continue;
+          if (inf.notBomb && k === 'zhadan') continue;
+          if (inf.notFlag && k === 'junqi') continue;
+          if (inf.rankGt && (infRank < 0 || infRank <= inf.rankGt)) continue;
           if (memory && memory[p.id]) {
             const rb = memory[p.id], rank = C.PIECE_MAP[k] ? C.PIECE_MAP[k].rank : -99;
             if (rb.mustBeSpecial && rank >= 0) continue;
             if (rank < 0) { if ((rb.minRank || 0) >= 32) continue; }
             else if (rank < rb.minRank || rank > rb.maxRank) continue;
           }
-          pick = k; bag.splice(b, 1); break;
+          allowedIdx.push(b);
         }
-        if (!pick) return null;
-        assign[p.id] = pick;
+        if (!allowedIdx.length) return null;
+        const ai = allowedIdx[Math.floor(rng() * allowedIdx.length)];
+        assign[p.id] = bag[ai]; bag.splice(ai, 1);
       }
       return assign;
     }

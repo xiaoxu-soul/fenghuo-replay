@@ -162,15 +162,13 @@ function __gameNew(req) {
   var humanSetup = req.setup || {};
   var errs = g.setSetup(0, humanSetup);
   if (errs && errs.length) throw new Error('我方布阵不合法：' + errs.join('；'));
+  var usedLayouts = {};
   for (var ui = 1; ui < 4; ui++) {
     var js = F_SEAT[ui], st = null;
-    try { st = JQ.AISetups.pickFor(js, g.board, sw, rng); } catch (_) { st = null; }
-    if (!st) st = Rules.randomSetup(g.board, js, sw, rng);
+    // v5.2.8：取消随机布阵，AI 全部从导入的布局模板中选取合法布阵。
+    st = JQ.AISetups.pickFor(js, g.board, sw, rng, { avoid: usedLayouts });
     var e2 = g.setSetup(js, st);
-    if (e2 && e2.length) {
-      st = Rules.randomSetup(g.board, js, sw, rng);
-      g.setSetup(js, st);
-    }
+    if (e2 && e2.length) throw new Error('AI 布局模板布阵不合法：' + e2.join('；'));
   }
   if (!g.startIfReady()) throw new Error('四国开局初始化失败');
   var maps = __gameMaps(g);
@@ -245,10 +243,11 @@ function __gameExport() {
     end: endInfo, warnings: [], extra_line: over ? '单机四国暗棋' : '单机四国暗棋（未终局导出，含完整布阵，仅供排查）', recorder_seat: 0, first_seat: 0,
     four_mode: (__GAME.mode === 'chaos' ? 'chaos' : 'allies'), variations: [], user_tags: [], user_note: '',
     fhDiagnostics: {
-      appVersion: '5.2.7', exportedAt: new Date().toISOString(), finished: over,
+      appVersion: '5.2.8', exportedAt: new Date().toISOString(), finished: over,
       engineMode: __GAME.mode || 'allies', engines: __GAME.engines || null,
       aiTrace: (__GAME.aiTrace || []).slice(-300),
-      intelConflicts: __gameCollectIntelConflicts(g)
+      intelConflicts: __gameCollectIntelConflicts(g),
+      disclosures: __gameCollectDisclosures(g)
     }
   };
   return JSON.stringify(out);
@@ -264,6 +263,22 @@ function __gameCollectIntelConflicts(g) {
         if (seen[key]) return;
         seen[key] = 1;
         all.push(Object.assign({ seat: UI_OF_JS[seat] }, c));
+      });
+    } catch (_) {}
+  }
+  return all;
+}
+
+function __gameCollectDisclosures(g) {
+  var all = [], seen = {};
+  for (var seat = 0; seat < 4; seat++) {
+    try {
+      var it = __gameBuildIntel(g, seat);
+      (it.disclosures || []).forEach(function (d) {
+        var key = String(d.moveNo) + '|' + d.type + '|' + String(d.targetId);
+        if (seen[key]) return;
+        seen[key] = 1;
+        all.push(Object.assign({ seat: UI_OF_JS[seat] }, d));
       });
     } catch (_) {}
   }
@@ -342,11 +357,14 @@ function __gameIsHighKind(k) {
 function __gameBuildIntel(g, seat) {
   var intel = {
     rankGt: {}, railEngineer: {}, mineEngineer: {},
+    ordinary: {}, notMine: {}, notBomb: {}, notFlag: {},
+    allowedKinds: {}, exactKind: {}, flagCells: {},
+    disclosures: [],
     highProof: {}, highDead: {}, exactHighDead: {},
     highDeadCount: {}, highExhausted: {}, memory: {},
     conflicts: []
   };
-  var railEvidence = {}, winEvidence = {};
+  var railEvidence = {}, winEvidence = {}, battleEvents = [];
   var sideById = {};
   (g.pieces || []).forEach(function (p) {
     if (p && p.id != null) sideById[p.id] = p.side;
@@ -387,6 +405,14 @@ function __gameBuildIntel(g, seat) {
       if (ev.kind && ev.kind !== 'battle') return;
       var atkDies = !!ev.atkDies, defDies = !!ev.defDies;
       var result = ev.result || '';
+      if (ev.atkId != null && ev.defId != null) {
+        battleEvents.push({
+          moveNo: ev.moveNo || null, atkId: ev.atkId, defId: ev.defId,
+          atkSide: ev.atkSide, defSide: ev.defSide,
+          atkDies: atkDies, defDies: defDies, result: result, cell: ev.cell || null,
+          flagReveals: Array.isArray(ev.flagReveals) ? ev.flagReveals.map(function (x) { return { side: x.side, cell: x.cell }; }) : []
+        });
+      }
 
       if ((result === 'digMine' || result === 'mine') && ev.atkId != null && !atkDies) {
         intel.mineEngineer[ev.atkId] = true;
@@ -433,6 +459,127 @@ function __gameBuildIntel(g, seat) {
   Object.keys(intel.railEngineer).forEach(flagConflict);
   Object.keys(intel.mineEngineer).forEach(flagConflict);
 
+  /*
+   * v5.2.8 公开披露规则（全部只依据公开走法、公开交战结果和公开亮旗）：
+   * 1) 已公开为工兵（铁路转弯/排雷）发起攻击：
+   *    - 工兵阵亡、守方存活(lose) → 守方为普通作战子且严格大于工兵（非雷/炸/旗）；
+   *    - 同归于尽(mutual) → 守方为炸弹或同级工兵（关闭工兵挖雷存活时含地雷）；
+   *    - 工兵排雷存活(digMine) → 守方确定为地雷。
+   * 2) 司令对撞同归于尽：一方司令阵亡亮旗，而另一方没有亮旗 → 另一方确定为炸弹。
+   * 3) 撞雷(hitMine) → 守方确定为地雷，攻方为非工兵、非炸弹的普通子。
+   * 4) 碰旗被拒(flagDeny) → 守方确定为军旗，攻方为非工兵、非炸弹的普通子。
+   * 5) 炸弹撞旗自毁(bombSelfOnFlag) → 守方确定为军旗，攻方确定为炸弹。
+   * 以上事实对所有座位一致披露，只写候选集合/区间，不把真实隐藏 kind 注入。
+   */
+  var regularAllKinds = ['gongbing', 'paizhang', 'lianzhang', 'yingzhang', 'tuanzhang', 'lvzhang', 'shizhang', 'junzhang', 'siling'];
+  var regularAboveEngineer = ['paizhang', 'lianzhang', 'yingzhang', 'tuanzhang', 'lvzhang', 'shizhang', 'junzhang', 'siling'];
+  var engineerActionOff = !g.sw || g.sw.engineerInheritance === false;
+  var combatNonEngineerKinds = engineerActionOff ? ['paizhang', 'lianzhang', 'yingzhang', 'tuanzhang', 'lvzhang', 'shizhang', 'junzhang', 'siling'] : regularAllKinds;
+  function publicEngineer(id) {
+    return !!(intel.railEngineer[id] || intel.mineEngineer[id]);
+  }
+  function markExact(id, kind) {
+    if (id == null) return;
+    intel.exactKind[id] = kind;
+    intel.allowedKinds[id] = [kind];
+    intel.notMine[id] = kind !== 'dilei';
+    intel.notBomb[id] = kind !== 'zhadan';
+    intel.notFlag[id] = kind !== 'junqi';
+  }
+  function markOrdinaryNonEngineer(id) {
+    if (id == null) return;
+    intel.ordinary[id] = true;
+    intel.notMine[id] = true;
+    intel.notBomb[id] = true;
+    intel.notFlag[id] = true;
+    intel.allowedKinds[id] = combatNonEngineerKinds.slice();
+  }
+  function pushDisclosure(ev, type, extra) {
+    var d = {
+      moveNo: ev.moveNo || null, type: type,
+      attackerId: ev.atkId, targetId: ev.defId, targetSide: ev.defSide, result: ev.result,
+      allowedKinds: (intel.allowedKinds[ev.defId] || []).slice(),
+      ordinary: !!intel.ordinary[ev.defId],
+      notMine: !!intel.notMine[ev.defId], notBomb: !!intel.notBomb[ev.defId], notFlag: !!intel.notFlag[ev.defId],
+      exactKind: intel.exactKind[ev.defId] || null,
+      rankGt: intel.rankGt[ev.defId] || 0
+    };
+    if (extra) Object.keys(extra).forEach(function (k) { d[k] = extra[k]; });
+    intel.disclosures.push(d);
+  }
+  battleEvents.forEach(function (ev) {
+    var revealedNow = {};
+    (ev.flagReveals || []).forEach(function (r) { if (r && r.side != null) revealedNow[r.side] = true; });
+    // 司令阵亡亮旗本身公开了阵亡方参战子的身份：确定是司令。
+    if (ev.atkDies && revealedNow[ev.atkSide] && ev.atkSide !== ev.defSide) {
+      markExact(ev.atkId, 'siling');
+      pushDisclosure(ev, 'commander_death_identity', { exactAttackerKind: 'siling' });
+    }
+    if (ev.defDies && revealedNow[ev.defSide]) {
+      markExact(ev.defId, 'siling');
+      pushDisclosure(ev, 'commander_death_identity', { exactTargetKind: 'siling' });
+    }
+
+    // 工兵公开身份后的三类交战披露
+    if (publicEngineer(ev.atkId)) {
+      if (ev.result === 'digMine' && !ev.atkDies && ev.defDies) {
+        markExact(ev.defId, 'dilei');
+        pushDisclosure(ev, 'engineer_dig_mine_target_is_mine', { exactTargetKind: 'dilei' });
+      } else if (ev.result === 'lose' && ev.atkDies && !ev.defDies) {
+        intel.ordinary[ev.defId] = true;
+        intel.notMine[ev.defId] = true;
+        intel.notBomb[ev.defId] = true;
+        intel.notFlag[ev.defId] = true;
+        intel.allowedKinds[ev.defId] = regularAboveEngineer.slice();
+        intel.rankGt[ev.defId] = Math.max(intel.rankGt[ev.defId] || 0, 32);
+        pushDisclosure(ev, 'engineer_lost_target_not_mine_bomb');
+      } else if (ev.result === 'mutual' && ev.atkDies && ev.defDies) {
+        var allow = ['zhadan', 'gongbing'];
+        if (g.sw && g.sw.gongbingSurviveMine === false) allow.push('dilei');
+        intel.allowedKinds[ev.defId] = allow;
+        if (allow.indexOf('dilei') < 0) intel.notMine[ev.defId] = true;
+        intel.notFlag[ev.defId] = true;
+        pushDisclosure(ev, 'engineer_mutual_target_bomb_or_engineer');
+      }
+    }
+
+    // 司令与未知棋子同归于尽：对方未亮旗（或对方司令早已阵亡）→ 对方必为炸弹
+    if (ev.result === 'mutual' && ev.atkDies && ev.defDies) {
+      var atkIsCmd = !!revealedNow[ev.atkSide];
+      var defIsCmd = !!revealedNow[ev.defSide];
+      if (atkIsCmd && !defIsCmd) {
+        markExact(ev.defId, 'zhadan');
+        pushDisclosure(ev, 'commander_mutual_target_is_bomb', { exactTargetKind: 'zhadan' });
+      } else if (defIsCmd && !atkIsCmd) {
+        markExact(ev.atkId, 'zhadan');
+        pushDisclosure(ev, 'commander_mutual_target_is_bomb', { exactAttackerKind: 'zhadan' });
+      }
+    }
+
+    // 撞雷阵亡：守方是雷；攻方是普通非工兵、非炸弹子
+    if (ev.result === 'hitMine' && ev.atkDies && !ev.defDies) {
+      markExact(ev.defId, 'dilei');
+      markOrdinaryNonEngineer(ev.atkId);
+      pushDisclosure(ev, 'hit_mine_target_is_mine', { exactTargetKind: 'dilei' });
+    }
+
+    // 碰旗被拒：守方是军旗；攻方是普通非工兵、非炸弹子
+    if (ev.result === 'flagDeny' && ev.atkDies && !ev.defDies) {
+      markExact(ev.defId, 'junqi');
+      markOrdinaryNonEngineer(ev.atkId);
+      if (ev.cell && ev.defSide != null) intel.flagCells[ev.defSide] = ev.cell;
+      pushDisclosure(ev, 'flag_deny_target_is_flag', { exactTargetKind: 'junqi', flagCell: ev.cell || null });
+    }
+
+    // 炸弹撞旗自毁：守方是军旗；攻方是炸弹
+    if (ev.result === 'bombSelfOnFlag' && ev.atkDies && !ev.defDies) {
+      markExact(ev.defId, 'junqi');
+      markExact(ev.atkId, 'zhadan');
+      if (ev.cell && ev.defSide != null) intel.flagCells[ev.defSide] = ev.cell;
+      pushDisclosure(ev, 'bomb_self_on_flag', { exactTargetKind: 'junqi', exactAttackerKind: 'zhadan', flagCell: ev.cell || null });
+    }
+  });
+
   var counted = {};
   function countDead(id) {
     if (id == null || counted[id]) return;
@@ -449,21 +596,108 @@ function __gameBuildIntel(g, seat) {
 
 function __gameApplyIntel(g, o, seat, intel) {
   o.__intel = intel;
+  var staticRegular = ['gongbing', 'paizhang', 'lianzhang', 'yingzhang', 'tuanzhang', 'lvzhang', 'shizhang', 'junzhang', 'siling'];
+  function intersectKinds(a, b) {
+    if (!a || !a.length) return (b || []).slice();
+    if (!b || !b.length) return a.slice();
+    return a.filter(function (k) { return b.indexOf(k) >= 0; });
+  }
   (o.pieces || []).forEach(function (p) {
-    if (!p || p.side === seat || p.kind || !p.alive) return;
+    if (p && p.side !== seat && intel.flagCells && intel.flagCells[p.side] && p.alive &&
+        p.cell === intel.flagCells[p.side] && !p.kind) {
+      if (!o.flagCells) o.flagCells = {};
+      if (!o.flagCells[p.side]) o.flagCells[p.side] = p.cell;
+    }
+  });
+  (o.pieces || []).forEach(function (p) {
+    if (!p || p.side === seat || p.kind) return;
     var inf = {};
+    if (intel.exactKind[p.id]) inf.exactKind = intel.exactKind[p.id];
+    if (intel.allowedKinds[p.id]) inf.allowedKinds = intel.allowedKinds[p.id].slice();
+    if (intel.ordinary[p.id]) inf.ordinary = true;
+    if (intel.notMine[p.id]) inf.notMine = true;
+    if (intel.notBomb[p.id]) inf.notBomb = true;
+    if (intel.notFlag[p.id]) inf.notFlag = true;
+    if (!p.alive) {
+      if (Object.keys(inf).length) p.inf = inf;
+      return;
+    }
     var gt = intel.rankGt[p.id];
     if (gt) inf.rankGt = gt;
     if (intel.railEngineer[p.id]) inf.railEngineer = true;
     if (intel.mineEngineer[p.id] && (!g.sw || g.sw.engineerInheritance === false)) inf.mineEngineer = true;
     if (intel.highExhausted[p.side]) inf.highExhausted = true;
+
+    // v5.2.8 布阵位置公开约束（只依据己方布阵规则 + 是否移动过的公开信息）：
+    // 移动过的子不可能是雷/旗；未动且仍在己方布阵区的子按行次排除非法兵种。
+    var cell = (g.board && g.board.cells && p.cell && g.board.idx && g.board.idx[p.cell] != null)
+      ? g.board.cells[g.board.idx[p.cell]] : null;
+    if (!intel.exactKind[p.id]) {
+      if (p.hasMoved) {
+        inf.notMine = true;
+        inf.notFlag = true;
+      } else if (cell && cell.owner === p.side) {
+        if (cell.row === 1) {
+          // 第一排（锋线）：炸弹禁放，且地雷/军旗也不在锋线 → 只能是普通作战子
+          inf.ordinary = true;
+          inf.notMine = true;
+          inf.notBomb = true;
+          inf.notFlag = true;
+          var merged = intersectKinds(intel.allowedKinds[p.id] || inf.allowedKinds, staticRegular);
+          if (!merged.length) merged = staticRegular.slice();
+          intel.allowedKinds[p.id] = merged;
+          inf.allowedKinds = merged.slice();
+        } else if (cell.row < 5) {
+          inf.notMine = true;
+          inf.notFlag = true;
+        } else if (cell.row === 5) {
+          inf.notFlag = true;
+        } else if (cell.row === 6 && cell.type !== 'hq') {
+          inf.notFlag = true;
+        }
+      }
+      if (cell && cell.type !== 'hq') inf.notFlag = true;
+    }
     if (Object.keys(inf).length) p.inf = inf;
 
     var rb = { minRank: 0, maxRank: 99 };
     if (gt) rb.minRank = gt + 1;
+    if (intel.allowedKinds[p.id]) {
+      var ak = intel.allowedKinds[p.id], lo = 99, hi = -1, allRegular = true;
+      ak.forEach(function (k) {
+        var rk = (JQ.C && JQ.C.PIECE_MAP && JQ.C.PIECE_MAP[k]) ? JQ.C.PIECE_MAP[k].rank : -1;
+        if (rk < 0) allRegular = false;
+        else { if (rk < lo) lo = rk; if (rk > hi) hi = rk; }
+      });
+      if (allRegular && hi > 0) {
+        rb.minRank = Math.max(rb.minRank, lo);
+        rb.maxRank = Math.min(rb.maxRank, hi);
+      }
+    }
     if (inf.railEngineer || inf.mineEngineer) { rb.minRank = 32; rb.maxRank = 32; }
     if (intel.highExhausted[p.side]) rb.maxRank = Math.min(rb.maxRank, 38);
     if (rb.minRank || rb.maxRank !== 99) intel.memory[p.id] = rb;
+  });
+}
+
+/* 公开披露的地雷清除同样影响“该方是否还有雷”的观察口径：
+   初始雷数 - 已确认阵亡雷；若 Game.observe 原本已给出更小的精确值则不抬高。 */
+function __gameApplyIntelMineCounts(o, intel) {
+  if (!o || !o.mineCounts) return;
+  var initial = 3;
+  try { initial = (JQ.C && JQ.C.PIECE_MAP && JQ.C.PIECE_MAP.dilei && JQ.C.PIECE_MAP.dilei.count) || 3; } catch (_) {}
+  var deadMines = {};
+  (o.pieces || []).forEach(function (p) {
+    if (!p || p.alive) return;
+    if (p.kind === 'dilei' || (p.inf && p.inf.exactKind === 'dilei')) {
+      deadMines[p.side] = (deadMines[p.side] || 0) + 1;
+    }
+  });
+  Object.keys(o.mineCounts).forEach(function (k) {
+    var side = parseInt(k, 10);
+    if (isNaN(side) || side === o.seat) return;
+    var cap = Math.max(0, initial - (deadMines[side] || 0));
+    if (Number(o.mineCounts[k]) > cap) o.mineCounts[k] = cap;
   });
 }
 
@@ -499,6 +733,7 @@ function __gameObserveForAi(g, seat) {
   var o = g.observe(seat);
   var intel = __gameBuildIntel(g, seat);
   __gameApplyIntel(g, o, seat, intel);
+  __gameApplyIntelMineCounts(o, intel);
   // 不把真实暗子 kind 暴露给桥接层候选；inf 只是推断约束。
   o.pieces = (o.pieces || []).map(function (p) {
     if (p.side === seat) return p;

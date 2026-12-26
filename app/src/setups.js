@@ -144,23 +144,70 @@
     return setup;
   }
 
-  /* 主入口：AI 布阵（两人/四国阵营通用）
-   * 返回 setup；若校验意外失败则回退随机布阵兜底（绝不让非法阵进入对局） */
-  function pickFor(seat, board, sw, rng) {
-    rng = rng || Math.random;
-    sw = sw || C.defaultSwitches();
-    const tpl = TEMPLATES_2P[Math.floor(rng() * TEMPLATES_2P.length)];
-    const setup = materialize(tpl, seat, rng() < 0.5, rng() < 0.6, rng);
-    const cells = {};
-    board.cells.forEach(function (c) { if (c.owner === seat && c.type !== C.CELL.CAMP) cells[c.id] = c; });
-    const errs = Rules.validateSetup(setup, cells, sw);
-    if (errs && errs.length) {
-      return Rules.randomSetup(board, seat, sw, rng);
+  function gridToSetup(grid, seat) {
+    const setup = {};
+    for (let r = 1; r <= 6; r++) {
+      for (let c = 1; c <= 5; c++) {
+        const ch = String(grid[r - 1] || '')[c - 1];
+        const kind = K[ch];
+        if (!kind) continue; // 行营 '.'
+        setup['s' + seat + 'r' + r + 'c' + c] = kind;
+      }
     }
     return setup;
   }
 
-  const NS = { pickFor: pickFor, TEMPLATES: TEMPLATES_2P, materialize: materialize };
+  /* 模板池：优先使用 import 的布局库（文件/界面布局库同源 __FH_LAYOUTS__）；
+     没有导入布局数据时才使用内置模板。绝不再用随机布阵生成棋子位置。 */
+  function templatePool() {
+    const out = [];
+    const raw = global.__FH_LAYOUTS__;
+    if (Array.isArray(raw)) {
+      raw.forEach(function (it, i) {
+        if (!it || !Array.isArray(it.grid) || it.grid.length !== 6) return;
+        if (it.grid.some(function (r) { return Array.isArray(r) ? r.length !== 5 : String(r).length !== 5; })) return;
+        out.push({
+          key: 'import:' + String(it.id || i),
+          name: it.name || ('布局' + (i + 1)),
+          grid: it.grid.map(function (r) { return Array.isArray(r) ? r.join('') : String(r); })
+        });
+      });
+    }
+    if (!out.length) {
+      TEMPLATES_2P.forEach(function (tpl, i) {
+        out.push({ key: 'builtin:' + i, name: '内置模板' + (i + 1), grid: tpl.slice() });
+      });
+    }
+    return out;
+  }
+
+  /* 主入口：AI 布阵（两人/四国阵营通用）
+   * 只从 import 的布局模板（或内置模板）中选，不再调用 Rules.randomSetup。
+   * opts.avoid: { templateKey: true } 可避免一局中多个 AI 抽到同一模板。 */
+  function pickFor(seat, board, sw, rng, opts) {
+    rng = rng || Math.random;
+    sw = sw || C.defaultSwitches();
+    opts = opts || {};
+    const all = templatePool();
+    if (!all.length) throw new Error('布局模板为空，无法布阵');
+    let pool = all.filter(function (t) { return !(opts.avoid && opts.avoid[t.key]); });
+    if (!pool.length) pool = all;
+    const cells = {};
+    board.cells.forEach(function (c) { if (c.owner === seat && c.type !== C.CELL.CAMP) cells[c.id] = c; });
+    const start = Math.floor(rng() * pool.length);
+    for (let n = 0; n < pool.length; n++) {
+      const t = pool[(start + n) % pool.length];
+      const setup = gridToSetup(t.grid, seat);
+      const errs = Rules.validateSetup(setup, cells, sw);
+      if (!errs || !errs.length) {
+        if (opts.avoid) opts.avoid[t.key] = true;
+        return setup;
+      }
+    }
+    throw new Error('布局库中没有通过布阵校验的模板');
+  }
+
+  const NS = { pickFor: pickFor, TEMPLATES: TEMPLATES_2P, materialize: materialize, templatePool: templatePool, gridToSetup: gridToSetup };
   global.JQ = global.JQ || {};
   global.JQ.AISetups = NS;
   if (typeof module !== 'undefined' && module.exports) module.exports = NS;

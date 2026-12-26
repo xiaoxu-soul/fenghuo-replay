@@ -1,6 +1,6 @@
 [package]
 name = "fenghuo_replay"
-version = "5.2.7"
+version = "5.2.8"
 edition = "2021"
 
 [[bin]]

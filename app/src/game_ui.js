@@ -396,7 +396,7 @@
       '<div class="g-label">我的布局</div>' +
       '<div class="g-cur-layout"><b>' + esc(G.layoutName) + '</b><span>分类：' + esc(G.layoutCat) + ' · 可点棋盘互换棋子</span></div>' +
       '<button class="g-btn-full dark" data-act="start">开始对局</button>' +
-      '<div class="g-row2"><button class="g-btn-full" data-act="random">随机一套</button><button class="g-btn-full" data-act="mirror">左右镜像</button></div>' +
+      '<div class="g-row2"><button class="g-btn-full" data-act="random">随机模板</button><button class="g-btn-full" data-act="mirror">左右镜像</button></div>' +
       '<button class="g-btn-full" data-act="fav">' + (fav ? '★ 已收藏（点击取消）' : '☆ 收藏此布局') + '</button>' +
       '<div class="g-hint" style="margin-top:auto">布阵提示：点一枚己方棋子，再点另一枚可交换位置；行营格不能摆子。</div>';
     el.innerHTML = html;
@@ -755,7 +755,9 @@
     '3. 引擎分配：开局不手选引擎，系统自动把烽火、星火、燎原三个不同引擎随机分给 3 个 AI 座位；玩家和对手卡片显示各座位简要介绍。',
     '4. AI 信息限制：AI 只能读取自己视角的观察与事件，不能读取全明牌；可从公开走法推断，例如走过铁路拐弯路线的敌子按工兵推断；某方司令阵亡后公开的军旗位置，AI 也同样可见。',
     '5. 手动标记：右键点击棋子弹出标记选框，可选“师、军、司、旅、团、营、连、排、炸、雷、工、旗、?”或清除标记；仅本地显示，不影响走棋；安卓可长按棋子打开标记。',
-    '6. 落点提示：合法落点用己方棋子当前颜色的小圆点表示，不带外圈；暗棋棋子背面保持空白。'
+    '6. 落点提示：合法落点用己方棋子当前颜色的小圆点表示，不带外圈；暗棋棋子背面保持空白。',
+    '7. 公开披露规则：已通过铁路拐弯（或排雷）公开为工兵的棋子发起攻击时——若工兵阵亡、守方存活，则守方是普通作战棋子且军衔高于工兵（非地雷、非炸弹）；若双方同归于尽，则守方为炸弹或同级工兵（不能排除炸弹）；若工兵排雷后存活、守方阵亡，则守方确定是地雷。司令与暗子同归于尽且对方未亮旗，则对方确定为炸弹；撞雷阵亡则守方为地雷；碰旗被拒则守方为军旗；炸弹撞旗自毁则守方为军旗、攻方为炸弹。上述事实同步披露给所有座位。',
+    '8. 布阵来源：玩家与 AI 统一使用导入的布局模板布阵，不再使用随机布阵生成棋子位置。未移动过的第一排棋子只能是普通作战子（非雷、非炸、非旗）；移动过的棋子确定不是地雷、军旗；最后两排完整且未移动时，非大本营格地雷先验约为 1/3，大本营格因可能是军旗约为 1/6。'
   ];
   function closeModal() { $('gModalWrap').innerHTML = ''; G.markOpen = false; $('gMarkWrap').innerHTML = ''; }
   function openRules() {
