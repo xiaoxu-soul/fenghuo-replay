@@ -38,7 +38,7 @@ try:
         except Exception: pass
     assert ok, 'page failed to load'
     ver=ev('document.getElementById("aboutVersion").textContent')
-    assert ver.strip()=='v5.2.8', ver
+    assert ver.strip()=='v5.2.9', ver
     setup=ev('JSON.stringify(JQ.AISetups.gridToSetup(JQ.AISetups.templatePool()[0].grid,0))')
     r=json.loads(ev('__gameCommand(JSON.stringify({cmd:"new",setup:%s,seed:42}))' % setup))
     assert r.get('ok'), r

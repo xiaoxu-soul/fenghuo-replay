@@ -243,7 +243,7 @@ function __gameExport() {
     end: endInfo, warnings: [], extra_line: over ? '单机四国暗棋' : '单机四国暗棋（未终局导出，含完整布阵，仅供排查）', recorder_seat: 0, first_seat: 0,
     four_mode: (__GAME.mode === 'chaos' ? 'chaos' : 'allies'), variations: [], user_tags: [], user_note: '',
     fhDiagnostics: {
-      appVersion: '5.2.8', exportedAt: new Date().toISOString(), finished: over,
+      appVersion: '5.2.9', exportedAt: new Date().toISOString(), finished: over,
       engineMode: __GAME.mode || 'allies', engines: __GAME.engines || null,
       aiTrace: (__GAME.aiTrace || []).slice(-300),
       intelConflicts: __gameCollectIntelConflicts(g),
@@ -791,6 +791,94 @@ function __gameStartXinghuo(cur, g, seat) {
   agent.think().then(function (v) { cur.xingResult = v; cur.asyncDone = true; }, function (e) { cur.asyncErr = String(e && e.stack || e); cur.asyncDone = true; });
 }
 
+/* 公开情报下，某枚敌方棋子是否仍可能是指定兵种。只读桥接层已公开约束，不读真实 kind。 */
+function __gameTargetCanBeKind(g, intel, def, kind) {
+  try {
+    if (!def || !def.alive || !intel) return true;
+    if (intel.exactKind && intel.exactKind[def.id]) return intel.exactKind[def.id] === kind;
+    if (intel.allowedKinds && intel.allowedKinds[def.id] && intel.allowedKinds[def.id].length) {
+      if (intel.allowedKinds[def.id].indexOf(kind) < 0) return false;
+    }
+    var idx = g.board.idx[def.cell], cell = idx != null ? g.board.cells[idx] : null;
+    var hasMoved = !!def.hasMoved;
+    var myCell = !!(cell && cell.owner === def.side);
+    var row = cell ? cell.row : 0;
+    var explicitNotMine = !!(intel.notMine && intel.notMine[def.id]);
+    var explicitNotBomb = !!(intel.notBomb && intel.notBomb[def.id]);
+    var explicitNotFlag = !!(intel.notFlag && intel.notFlag[def.id]);
+    // 与 __gameApplyIntel 相同的公开位置约束：动过不可能是雷/旗；未动锋线不可能是炸/雷/旗；雷限最后两排；旗只在大本营。
+    if (hasMoved || !myCell) {
+      if (kind === 'dilei' || kind === 'junqi') return false;
+    } else {
+      if (kind === 'zhadan' && row === 1) return false;
+      if ((kind === 'dilei' || kind === 'junqi') && row < 5) return false;
+      if (kind === 'junqi' && row < 6) return false;
+    }
+    var CC = (JQ.C && JQ.C.CELL) || {};
+    if (cell && cell.type !== CC.HQ && kind === 'junqi') return false;
+    if (cell && cell.type === CC.HQ && kind === 'junqi' && intel.flagCells && intel.flagCells[def.side] && intel.flagCells[def.side] !== def.cell) return false;
+    if (kind === 'dilei') return !(explicitNotMine || hasMoved);
+    if (kind === 'zhadan') return !(explicitNotBomb || (myCell && row === 1 && !hasMoved));
+    if (kind === 'junqi') return !(explicitNotFlag || hasMoved || !cell || cell.type !== CC.HQ);
+    return true;
+  } catch (_) { return true; }
+}
+
+/* 工兵无收益撞子：目标是已排除地雷/炸弹/军旗的普通子时，工兵不能获胜也不能排雷/换炸，
+   属于白送工兵；有别的合法走法时直接降权剔除，只有无其他走法时才兜底。 */
+function __gameWastefulEngineerAttack(g, seat, intel, m) {
+  try {
+    if (!m || !m.from || !m.to || !intel) return false;
+    var ai = g.board.idx[m.from], di = g.board.idx[m.to];
+    if (ai == null || di == null) return false;
+    var atk = g.occ[ai], def = g.occ[di];
+    if (!atk || !def || !atk.alive || !def.alive) return false;
+    if (atk.kind !== 'gongbing' || def.side === atk.side) return false;
+    return !__gameTargetCanBeKind(g, intel, def, 'dilei') &&
+      !__gameTargetCanBeKind(g, intel, def, 'zhadan') &&
+      !__gameTargetCanBeKind(g, intel, def, 'junqi');
+  } catch (_) { return false; }
+}
+
+/* 铁路拐弯的明确收益：可能排雷、可能撞炸弹、可能扛旗、进空行营、抢铁路枢纽。 */
+function __gameRailTurnHasClearBenefit(g, seat, intel, m, atk) {
+  try {
+    var ti = g.board.idx[m.to], dest = ti != null ? g.board.cells[ti] : null;
+    var def = ti != null ? g.occ[ti] : null;
+    if (def && def.alive && def.side !== atk.side) {
+      if (__gameTargetCanBeKind(g, intel, def, 'dilei') ||
+          __gameTargetCanBeKind(g, intel, def, 'zhadan') ||
+          __gameTargetCanBeKind(g, intel, def, 'junqi')) return true;
+    }
+    var CC = (JQ.C && JQ.C.CELL) || {};
+    if (dest && dest.type === CC.CAMP && !def) return true;
+    if (ti != null && g.board.railAdj && g.board.railAdj[ti] && g.board.railAdj[ti].length >= 3) return true;
+    return false;
+  } catch (_) { return true; }
+}
+
+/* 未暴露工兵的铁路拐弯会公开暴露身份，作为高风险步降权；已公开为工兵的棋子不再重复计费。 */
+function __gameEngineerExposureRisk(g, seat, intel, m) {
+  try {
+    if (!m || !m.from || !m.to || !intel) return false;
+    var ai = g.board.idx[m.from];
+    var atk = ai != null ? g.occ[ai] : null;
+    if (!atk || !atk.alive || atk.kind !== 'gongbing') return false;
+    if (!__gameMoveNeedsRailTurn(g.board, m.from, m.to)) return false;
+    if (intel.railEngineer && intel.railEngineer[atk.id]) return false;
+    if (intel.mineEngineer && intel.mineEngineer[atk.id]) return false;
+    return !__gameRailTurnHasClearBenefit(g, seat, intel, m, atk);
+  } catch (_) { return false; }
+}
+
+/* 统一的安全选步判定：返回空串表示通过，否则返回被拦截原因。 */
+function __gameUnsafeAiMove(g, seat, intel, m) {
+  if (__gameKnownLosingAttack(g, seat, intel, m)) return 'known_losing';
+  if (__gameWastefulEngineerAttack(g, seat, intel, m)) return 'wasteful_engineer';
+  if (__gameEngineerExposureRisk(g, seat, intel, m)) return 'engineer_exposure';
+  return '';
+}
+
 /* 安全校验：守方已被明确推断“比自己大”（rankGt 严格更大）时，禁止普通棋子送死。
    炸弹允许（1换1可能是有意战术）；只有确实没有其他合法走法时，兜底才放行。 */
 function __gameKnownLosingAttack(g, seat, intel, m) {
@@ -830,11 +918,12 @@ function __gameFinishAi(cur) {
   });
   var safeIntel = null;
   try { safeIntel = __gameBuildIntel(g, cur.seat); } catch (_) {}
-  // v5.2.7：拦截“已知对方比自己大还去送死”的普通攻击步；炸弹不拦
+  // v5.2.7：拦截“已知对方比自己大还去送死”的普通攻击步；炸弹不拦。
+  // v5.2.9：同时剔除白送工兵的无收益撞子、以及未暴露工兵无明确收益的铁路拐弯。
   if (valid.length) {
     var safeValid = valid.filter(function (v) {
       var lm = legal[v.from + '>' + v.to];
-      return !__gameKnownLosingAttack(g, cur.seat, safeIntel, lm || v);
+      return !__gameUnsafeAiMove(g, cur.seat, safeIntel, lm || v);
     });
     valid = safeValid.length ? safeValid : [];
   }
@@ -860,14 +949,19 @@ function __gameFinishAi(cur) {
     pick = valid[0]; label = pick.label;
   }
   if (!pick && moves.length) {
-    // 极少数保底：优先选不吃亏的合法步，不再机械地走列表第一手
+    // 极少数保底：优先选不吃亏、无白送、无身份暴露风险的合法步；全被拦时才逐级兜底。
     var pool = moves.filter(function (m) {
-      return !m.suicide && !__gameKnownLosingAttack(g, cur.seat, safeIntel, m);
+      return !m.suicide && !__gameUnsafeAiMove(g, cur.seat, safeIntel, m);
     });
     if (!pool.length) pool = moves.filter(function (m) {
-      return !__gameKnownLosingAttack(g, cur.seat, safeIntel, m);
+      return !__gameUnsafeAiMove(g, cur.seat, safeIntel, m);
     });
-    if (!pool.length) pool = moves.filter(function (m) { return !m.suicide; });
+    if (!pool.length) pool = moves.filter(function (m) {
+      return !__gameKnownLosingAttack(g, cur.seat, safeIntel, m) && !__gameWastefulEngineerAttack(g, cur.seat, safeIntel, m);
+    });
+    if (!pool.length) pool = moves.filter(function (m) {
+      return !__gameWastefulEngineerAttack(g, cur.seat, safeIntel, m);
+    });
     if (!pool.length) pool = moves;
     // 优先非炸弹吃子；其次普通走子；再用随机避免每局雷同
     var scored = pool.map(function (m) {

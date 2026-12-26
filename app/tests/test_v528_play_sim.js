@@ -46,6 +46,7 @@ function liaoyuanMove(g, seat) {
 
 (async function () {
   const disclosureCount = {}; let fail = 0, totalMoves = 0, aiMoves = 0, aiNull = 0, aiIllegal = 0, conflicts = 0;
+  let unsafeWithSafeAlt = 0; const unsafePicked = {};
   const engines = ['fenghuo', 'xinghuo', 'liaoyuan'];
   for (let gi = 0; gi < GAMES; gi++) {
     const assigned = {};
@@ -81,9 +82,28 @@ function liaoyuanMove(g, seat) {
             f = m.from; t = m.to;
           }
         }
-        const m = lm[f + '>' + t];
-        const beforeFlag = (g.phase === 'play');
-        g.applyMove(f, t); moveCount++; totalMoves++;
+        // AI 座位统一走桥接层 __gameFinishAi，与真实软件路径一致（含安全过滤与回退）
+        if (seat !== 0) {
+          const labelMap = { fenghuo: '烽火', xinghuo: '星火', liaoyuan: '燎原' };
+          const curObj = { engine: who, seat, candidates: [], asyncErr: null };
+          if (who === 'xinghuo') curObj.xingResult = { from: f, to: t };
+          else curObj.candidates.push({ label: labelMap[who] || who, move: { from: f, to: t } });
+          const r = JSON.parse(ctx.__gameFinishAi(curObj));
+          if (!r.ok) throw new Error('bridge ai failed: ' + JSON.stringify(r));
+          const tr = ctx.__GAME.aiTrace[ctx.__GAME.aiTrace.length - 1];
+          const m2 = lm[tr.from + '>' + tr.to];
+          const itBefore = ctx.__gameBuildIntel(g, seat);
+          const reason = ctx.__gameUnsafeAiMove(g, seat, itBefore, m2);
+          if (reason) {
+            unsafePicked[reason] = (unsafePicked[reason] || 0) + 1;
+            const hasClean = keys.some(k => !ctx.__gameUnsafeAiMove(g, seat, itBefore, lm[k]));
+            if (hasClean) { unsafeWithSafeAlt++; console.log('  UNSAFE_WITH_CLEAN', reason, who, seat, tr.from, tr.to); }
+          }
+          moveCount++; totalMoves++;
+        } else {
+          const m = lm[f + '>' + t];
+          g.applyMove(f, t); moveCount++; totalMoves++;
+        }
         // 统计公开披露与冲突（每方观察都算一次会重复，这里只看 seat0 视角即可）
         const it = ctx.__gameBuildIntel(g, 0);
         (it.disclosures || []).forEach(d => { disclosureCount[d.type] = (disclosureCount[d.type] || 0) + 1; });
@@ -94,7 +114,8 @@ function liaoyuanMove(g, seat) {
     } catch (e) { fatal = e; fail++; }
     console.log(`game ${gi + 1}/${GAMES}: engines(1/2/3)=${assigned[1]}/${assigned[2]}/${assigned[3]} moves=${moveCount} phase=${g.phase} result=${g.result ? (g.result.reason || '') : ''}${fatal ? ' ERROR=' + (fatal.stack || fatal) : ''}`);
   }
-  console.log('SUMMARY games=%d totalMoves=%d aiMoves=%d aiNull=%d aiIllegal=%d conflicts=%d fail=%d', GAMES, totalMoves, aiMoves, aiNull, aiIllegal, conflicts, fail);
+  console.log('SUMMARY games=%d totalMoves=%d aiMoves=%d aiNull=%d aiIllegal=%d conflicts=%d unsafeWithSafeAlt=%d fail=%d', GAMES, totalMoves, aiMoves, aiNull, aiIllegal, conflicts, unsafeWithSafeAlt, fail);
+  console.log('UNSAFE_PICKED', JSON.stringify(unsafePicked));
   console.log('DISCLOSURES', JSON.stringify(disclosureCount));
-  process.exit(fail ? 1 : 0);
+  process.exit((fail || unsafeWithSafeAlt) ? 1 : 0);
 })();
