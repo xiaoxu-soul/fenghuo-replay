@@ -1,0 +1,32 @@
+name: import-v528
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/import-v528.yml
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Download and extract v5.2.8 source
+        run: |
+          curl -L --fail -o /tmp/fenghuo-v5.2.8-source.zip "https://aka.doubaocdn.com/s/MTbMpKSl0s"
+          unzip -o /tmp/fenghuo-v5.2.8-source.zip -d .
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "feat(v5.2.8): 新增公开披露规则、取消随机布阵改用导入布局模板"
+            git push
+          fi
